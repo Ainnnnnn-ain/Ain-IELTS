@@ -199,7 +199,7 @@ test('v1 ratings, streak, mistakes and chronological first-study dates survive a
     wrongDays:{[last]:['coast']},errors:{coast:1}
   }
   const s=restore(legacy)
-  assert.equal(s.version,2)
+  assert.equal(s.version,3)
   assert.equal(s.goal,8)
   assert.equal(s.xp,200)
   assert.equal(s.theme,'dark')
@@ -267,6 +267,6 @@ test('v2 import retains learning settings and only permitted fields',()=>{
   s.bookmarks=['cabin']
   s.unlocked=2
   learn(s,s.books[0].words[0],uncertain)
-  const saved=restore({...s,unexpected:'drop',bookmarks:['cabin','cabin','constructor']})
-  assert.deepEqual(saved,s)
+  const saved=restore({...s,version:2,unexpected:'drop',bookmarks:['cabin','cabin','constructor']})
+  assert.deepEqual(saved,{...s,history:[]})
 })

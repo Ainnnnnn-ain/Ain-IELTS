@@ -23,6 +23,7 @@ def width():
 def grade(n=1):
     page.keyboard.press('Space')
     page.keyboard.press(str(n))
+    page.locator('.grade').first.wait_for(state='detached')
 with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     browser=p.chromium.launch(args=['--no-sandbox'])
     page=browser.new_page()
@@ -75,6 +76,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     do('saveword:0')
     assert state()['bookmarks']==['maintain']
     page.keyboard.press('3')
+    page.locator('.grade').first.wait_for(state='detached')
     assert state()['errors']['sustain']==1
     grade(2)
     assert page.locator('.flash h1').inner_text()=='sustain'
@@ -121,6 +123,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     for j in range(6):
         page.locator('#spelling input').fill('wrong')
         page.keyboard.press('Enter')
+        page.locator('#result button').wait_for()
         assert '错题本' in page.locator('#result').inner_text()
         do('next')
     assert len(state()['errors'])>=6
@@ -132,7 +135,9 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     do('library')
     for name,data in [('one.csv','word,zh\nlighthouse,灯塔'),('two.txt','tideland 潮滩'),('three.json','[{"word":"otter","zh":"水獭"}]')]:
         page.set_input_files('#upload',dict(name=name,mimeType='text/plain',buffer=data.encode()))
-        page.get_by_text(name,exact=False).first.wait_for()
+        do('confirm-import')
+        page.locator('#popup').wait_for(state='hidden')
+        page.locator('main .quickbtn').filter(has_text=name).first.wait_for()
     assert len(state()['books'])==3
     do('book:0');assert page.locator('.flash h1').inner_text()=='lighthouse'
     grade();do('library')
@@ -147,7 +152,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     old=state()
     page.evaluate("localStorage.removeItem('ain.study.1')")
     page.reload(wait_until='networkidle')
-    do('library');page.set_input_files('#restore',f)
+    do('library');page.set_input_files('#restore',f);do('confirm-import')
     page.locator('[data-do="book:2"]').wait_for()
     assert old==state()
     assert page.evaluate("localStorage.getItem('ain.coach.draft1')")== 'Example draft'
@@ -209,7 +214,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     do('unit:1')
     assert page.locator('.flash h1').inner_text()=='accommodation'
     grade()
-    assert state()['unlocked']>=1 and state()['version']==2 and state()['xp']==140
+    assert state()['unlocked']>=1 and state()['version']==3 and state()['xp']==140
     assert all(state()['cards'][w]['mastered'] for w in original)
     do('home');do('goal');do('setgoal:100')
     partial=state()

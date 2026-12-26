@@ -26,36 +26,48 @@
 .sp-stats dt,.sp-meter {font-size:12px;color:var(--muted)}
 .sp-stats dd {font:700 23px/1.1 Arial,sans-serif;margin:7px 0 0}
 .sp-stats div:nth-child(2) dd {color:var(--accent)}
-.sp-tips {gap:7px;font-size:13px;font-weight:600;margin-bottom:8px}
+.sp-tips {flex-wrap:wrap;gap:4px 7px;font-size:13px;font-weight:600;margin-bottom:8px}
 .sp-tips b {font-size:15px;color:var(--accent)}
 .sp-tips small {font-size:12px}
+.sp-tips .sp-gap {font-weight:650;line-height:1.6;padding:1px 7px;border-radius:8px;background:#fff2cd;color:#86500d}
+[data-theme=dark] .sp-gap {background:#4c3917;color:#ffdb86}
 .sp-bars {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:19px}
 .sp-meter>div:first-child {justify-content:space-between;gap:5px;flex-wrap:wrap}
 .sp-meter b {color:var(--ink)}
 .sp-meter [role=progressbar] {height:6px;background:var(--line);border-radius:8px;margin-top:6px;overflow:hidden}
 .sp-meter i {display:block;height:100%;border-radius:inherit;background:#19af89}
 .sp-meter+.sp-meter i {background:#7e94e6}
-.sp-edit {width:min(462px,94vw);max-height:90dvh;overflow:auto;padding:24px}
-.sp-edit .tool {margin-right:-6px}
-.sp-fields {display:grid;grid-template-columns:1fr 1.2fr;gap:14px;margin:15px 0 18px}
+.sp-edit {width:min(494px,94vw);max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;padding:22px 24px}
+.sp-edit .row {gap:8px}
+.sp-edit select:focus-visible {outline:3px solid #28bc9c;outline-offset:3px}
+.sp-edit .tool {min-height:42px;min-width:42px}
+.sp-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;margin:12px 0 16px}
 .sp-fields label {display:block;min-width:0;font-size:14px;font-weight:600}
-.sp-fields label:last-child {grid-column:1/-1}
+.sp-fields label small {font-size:12px}
 .sp-fields select,.sp-fields input {
   display:block;
   width:100%;min-width:0;
-  height:46px;
-  margin-top:6px;
+  height:44px;
+  margin-top:5px;
   padding:8px 11px;
   border-radius:12px;
   font-size:16px;font-weight:500;
   border:1px solid var(--line);
   background:var(--bg)
 }
-.sp-suggest {background:var(--soft);color:var(--accent);padding:13px 16px;border-radius:14px;font-size:14px;line-height:1.75}
-.sp-check {margin-top:17px;font-size:14px;gap:9px}
+.sp-suggest {background:var(--soft);color:var(--accent);padding:12px 15px;border-radius:14px;font-size:14px;line-height:1.7;font-variant-numeric:tabular-nums}
+.sp-shortfall {margin-top:7px;border-top:1px solid var(--line);padding-top:7px;color:var(--ink)}
+.sp-shortfall b {color:#91510b}
+.sp-error:not(:empty) {font-size:14px;color:#a24817}
+[data-theme=dark] .sp-shortfall b,[data-theme=dark] .sp-error:not(:empty) {color:#ffcf75}
+.sp-adjust {display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+.sp-adjust button {flex:auto;min-height:42px;font-size:13px;font-weight:600;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.sp-adjust button:hover {border-color:var(--accent)}
+.sp-check {margin-top:8px;font-size:14px;gap:9px;min-height:40px;cursor:pointer}
+.sp-edit .hint {margin:3px 0 9px}
 .sp-check input {width:18px;height:18px;flex-shrink:0;accent-color:var(--primary);margin:0}
 .sp-check input:disabled+span {color:var(--muted)}
-.sp-save {margin-top:20px;gap:10px}
+.sp-save {margin-top:16px;gap:10px}
 .sp-save button {flex:1}
 @media(max-width:1040px){
   .sp-card {padding:16px;gap:12px;grid-template-columns:minmax(228px,.9fr) minmax(270px,1.1fr) minmax(264px,1fr)}
@@ -87,7 +99,13 @@
   .sp-meter [role=progressbar] {margin-top:3px;height:5px}
   .sp-art {width:41px;height:41px}
   .sp-tips b {font-size:13px}
-  .sp-edit {padding:18px}
+  .sp-edit {padding:16px}
+  .sp-fields {gap:10px;margin:8px 0 12px}
+  .sp-fields input,.sp-fields select {padding-inline:7px}
+  .sp-suggest {padding:10px 12px;font-size:13px}
+  .sp-edit .hint {font-size:12px}
+  .sp-save {margin-top:10px}
+  .sp-adjust button {padding-inline:6px}
 }
 @media(max-width:374px){
   .sp-card {padding:11px 12px;gap:8px}
@@ -96,5 +114,9 @@
   .sp-meter {font-size:11.5px}
   .sp-meter>div:first-child {gap:2px}
   .sp-edit {padding:15px}
-  .sp-fields {gap:10px}
+  .sp-edit h2 {font-size:17px}
+  .sp-fields {gap:8px}
+  .sp-fields .sp-date {grid-column:1/-1}
+  .sp-check {font-size:13px}
+  .sp-fields label {font-size:13px}
 }

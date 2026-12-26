@@ -362,36 +362,48 @@ h1{font-size:27px}h2{font-size:17px}
 .sp-stats dt,.sp-meter {font-size:12px;color:var(--muted)}
 .sp-stats dd {font:700 23px/1.1 Arial,sans-serif;margin:7px 0 0}
 .sp-stats div:nth-child(2) dd {color:var(--accent)}
-.sp-tips {gap:7px;font-size:13px;font-weight:600;margin-bottom:8px}
+.sp-tips {flex-wrap:wrap;gap:4px 7px;font-size:13px;font-weight:600;margin-bottom:8px}
 .sp-tips b {font-size:15px;color:var(--accent)}
 .sp-tips small {font-size:12px}
+.sp-tips .sp-gap {font-weight:650;line-height:1.6;padding:1px 7px;border-radius:8px;background:#fff2cd;color:#86500d}
+[data-theme=dark] .sp-gap {background:#4c3917;color:#ffdb86}
 .sp-bars {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:19px}
 .sp-meter>div:first-child {justify-content:space-between;gap:5px;flex-wrap:wrap}
 .sp-meter b {color:var(--ink)}
 .sp-meter [role=progressbar] {height:6px;background:var(--line);border-radius:8px;margin-top:6px;overflow:hidden}
 .sp-meter i {display:block;height:100%;border-radius:inherit;background:#19af89}
 .sp-meter+.sp-meter i {background:#7e94e6}
-.sp-edit {width:min(462px,94vw);max-height:90dvh;overflow:auto;padding:24px}
-.sp-edit .tool {margin-right:-6px}
-.sp-fields {display:grid;grid-template-columns:1fr 1.2fr;gap:14px;margin:15px 0 18px}
+.sp-edit {width:min(494px,94vw);max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;padding:22px 24px}
+.sp-edit .row {gap:8px}
+.sp-edit select:focus-visible {outline:3px solid #28bc9c;outline-offset:3px}
+.sp-edit .tool {min-height:42px;min-width:42px}
+.sp-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;margin:12px 0 16px}
 .sp-fields label {display:block;min-width:0;font-size:14px;font-weight:600}
-.sp-fields label:last-child {grid-column:1/-1}
+.sp-fields label small {font-size:12px}
 .sp-fields select,.sp-fields input {
   display:block;
   width:100%;min-width:0;
-  height:46px;
-  margin-top:6px;
+  height:44px;
+  margin-top:5px;
   padding:8px 11px;
   border-radius:12px;
   font-size:16px;font-weight:500;
   border:1px solid var(--line);
   background:var(--bg)
 }
-.sp-suggest {background:var(--soft);color:var(--accent);padding:13px 16px;border-radius:14px;font-size:14px;line-height:1.75}
-.sp-check {margin-top:17px;font-size:14px;gap:9px}
+.sp-suggest {background:var(--soft);color:var(--accent);padding:12px 15px;border-radius:14px;font-size:14px;line-height:1.7;font-variant-numeric:tabular-nums}
+.sp-shortfall {margin-top:7px;border-top:1px solid var(--line);padding-top:7px;color:var(--ink)}
+.sp-shortfall b {color:#91510b}
+.sp-error:not(:empty) {font-size:14px;color:#a24817}
+[data-theme=dark] .sp-shortfall b,[data-theme=dark] .sp-error:not(:empty) {color:#ffcf75}
+.sp-adjust {display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+.sp-adjust button {flex:auto;min-height:42px;font-size:13px;font-weight:600;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.sp-adjust button:hover {border-color:var(--accent)}
+.sp-check {margin-top:8px;font-size:14px;gap:9px;min-height:40px;cursor:pointer}
+.sp-edit .hint {margin:3px 0 9px}
 .sp-check input {width:18px;height:18px;flex-shrink:0;accent-color:var(--primary);margin:0}
 .sp-check input:disabled+span {color:var(--muted)}
-.sp-save {margin-top:20px;gap:10px}
+.sp-save {margin-top:16px;gap:10px}
 .sp-save button {flex:1}
 @media(max-width:1040px){
   .sp-card {padding:16px;gap:12px;grid-template-columns:minmax(228px,.9fr) minmax(270px,1.1fr) minmax(264px,1fr)}
@@ -423,7 +435,13 @@ h1{font-size:27px}h2{font-size:17px}
   .sp-meter [role=progressbar] {margin-top:3px;height:5px}
   .sp-art {width:41px;height:41px}
   .sp-tips b {font-size:13px}
-  .sp-edit {padding:18px}
+  .sp-edit {padding:16px}
+  .sp-fields {gap:10px;margin:8px 0 12px}
+  .sp-fields input,.sp-fields select {padding-inline:7px}
+  .sp-suggest {padding:10px 12px;font-size:13px}
+  .sp-edit .hint {font-size:12px}
+  .sp-save {margin-top:10px}
+  .sp-adjust button {padding-inline:6px}
 }
 @media(max-width:374px){
   .sp-card {padding:11px 12px;gap:8px}
@@ -432,7 +450,191 @@ h1{font-size:27px}h2{font-size:17px}
   .sp-meter {font-size:11.5px}
   .sp-meter>div:first-child {gap:2px}
   .sp-edit {padding:15px}
-  .sp-fields {gap:10px}
+  .sp-edit h2 {font-size:17px}
+  .sp-fields {gap:8px}
+  .sp-fields .sp-date {grid-column:1/-1}
+  .sp-check {font-size:13px}
+  .sp-fields label {font-size:13px}
+}
+
+dialog.insights {
+  --gutter:24px;
+  width:min(510px,94vw);
+  max-height:92vh;
+  max-height:92dvh;
+  padding:0;
+  overflow:hidden;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+dialog.insights[open] {display:flex;flex-direction:column}
+.insights [hidden] {display:none}
+.insights header {padding:14px var(--gutter) 6px;gap:12px}
+.insights header .tool {min-width:44px;min-height:44px;margin-right:-6px}
+.insights header .tool:focus-visible {outline-offset:-2px}
+.in-body {min-height:0;padding:0 var(--gutter) 22px;overflow:auto;overscroll-behavior:contain}
+.in-body:focus-visible,.insights summary:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+.in-empty {padding:28px 10px;text-align:center;line-height:1.8}
+.in-empty svg {color:var(--accent);margin-bottom:16px}
+.in-guide,.in-range,.in-note,.in-list [role=status],.insights footer p {font-size:13px;color:var(--muted)}
+.in-range {margin-bottom:14px}
+.in-stats {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  text-align:center;
+  background:var(--soft);
+  color:var(--accent);
+  border-radius:16px;
+  padding:14px 4px;
+  margin:0;
+}
+.in-stats dt {font-size:13px}
+.in-stats dd {margin:4px 0 0;font:700 23px/1.2 Arial,sans-serif}
+.in-note {margin-top:10px}
+.in-days {
+  display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  align-items:end;
+  font:13px/1.4 Arial,sans-serif;
+  text-align:center;
+  gap:4px;
+  margin:0;
+  padding:0;
+  list-style:none;
+}
+.in-days i {display:block;width:min(28px,72%);background:#66c9ad;border-radius:7px 7px 0 0;margin:5px auto 0}
+.in-days time {display:block;padding-top:5px;border-top:2px solid var(--line);color:var(--muted);font-size:12px;line-height:18px}
+.in-days li:last-child i {background:var(--accent)}
+.in-days li:last-child time {color:var(--accent);font-weight:700}
+.in-modes {width:100%;border-spacing:0;table-layout:fixed;font-size:14px;text-align:center}
+.in-modes caption {margin:20px 0 8px;font-size:16px;font-weight:700;text-align:left}
+.in-modes th,.in-modes td {padding:8px 0;border-bottom:1px solid var(--line)}
+.in-modes thead th,.in-modes td[colspan] {color:var(--muted);font-size:13px;font-weight:500}
+.in-modes thead th {background:var(--bg);border:0}
+.in-modes thead th:first-child {border-radius:10px 0 0 10px}
+.in-modes thead th:last-child {border-radius:0 10px 10px 0}
+.insights .hint {margin:14px 0 0}
+.in-choices,.in-list {display:grid;gap:9px;margin-top:15px}
+.in-choices label,.in-list article {
+  min-width:0;
+  border:1px solid var(--line);
+  border-radius:15px;
+  padding:12px 14px;
+}
+.in-choices label {display:flex;align-items:center;gap:13px;min-height:54px;cursor:pointer}
+.in-choices label:has(:checked) {background:var(--soft);border-color:var(--accent)}
+.in-choices label:has(:disabled) {cursor:default;opacity:.67}
+.in-choices input {appearance:auto;accent-color:var(--primary);margin:0;width:19px;height:19px;flex-shrink:0}
+.in-choices b,.in-word b {font:700 17px/1.3 Arial,sans-serif}
+.in-choices small,.in-word small {display:block;margin-top:2px}
+.insights footer {padding:12px var(--gutter) 19px;border-top:1px solid var(--line)}
+.insights footer p {margin-bottom:9px}
+.insights footer div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.insights footer .btn,.in-word .btn {padding:9px 5px}
+.in-word,.in-delays {display:flex;gap:10px;align-items:center}
+.in-word {justify-content:space-between}
+.in-word .btn {flex:none;padding-inline:12px;font-size:14px}
+.in-list [role=status]:not(:empty) {color:var(--accent);margin-top:8px;font-weight:600}
+.in-list details {margin:5px 0 8px}
+.in-list summary {cursor:pointer;color:var(--accent);padding:11px 0;font-size:14px;font-weight:600;min-height:44px}
+.in-list details p {font-size:14px;padding:0 0 6px}
+.in-list blockquote {margin:4px 0 8px;background:var(--bg);padding:12px;border-radius:12px}
+.in-delays .chip {flex:1;min-height:44px}
+@media(max-width:520px){
+  dialog.insights {--gutter:17px;border-radius:19px}
+  .insights header {padding-block:8px 4px}
+  .in-body {padding-bottom:16px}
+  .in-days {gap:2px}
+  .insights footer {padding-block:9px 14px}
+  .insights footer div {gap:6px}
+  .insights footer .btn {gap:5px;font-size:14px}
+  .in-choices label,.in-list article {padding:11px 12px}
+}
+@media(max-width:374px){
+  dialog.insights {--gutter:13px}
+  .in-stats dt,.in-modes thead th {font-size:12px}
+  .in-stats dd {font-size:20px}
+  .in-days time {font-size:11px}
+  .in-modes {font-size:13px}
+  .in-choices label,.in-list article {padding:10px}
+}
+
+.homeFlow{display:flex;flex-direction:column;gap:20px}
+.homeFlow .sp-card{margin:0}
+.dailyLead .leftcol{gap:12px}
+.dailyLead .hero{flex:1 0 auto;min-height:318px}
+.dailyLead .target{height:100%}
+.dailyLead .target .hint{margin-bottom:13px}
+.dailyLead .streak{padding-top:13px}
+.dailyLead .week{margin-top:8px}
+.seeWeek{width:100%;justify-content:center;margin-top:14px}
+.studyPaths{display:flex;align-items:flex-start;flex-direction:column;gap:18px}
+.studyPaths .btn.cta{margin-top:21px;padding:12px 23px;min-height:46px}
+.shortcut,.shortRow,.routeLinks,.changes>div:first-child,#saveWarning:not(:empty){display:flex;align-items:center;gap:8px}
+.shortcut{color:#0c584c;background:#ffffffb8;font-size:14px;line-height:1.5;font-weight:650;padding:9px 14px;border-radius:14px;border:1px solid #71b8a66b}
+.shortcut:hover{background:white}
+.lastPlace{margin-top:11px;font-size:12px;color:#255c50;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
+.routeLinks{gap:8px 18px;flex-wrap:wrap;padding:0 4px}
+.routeLinks button{min-height:32px}
+.routeLinks button:last-child:not(:only-child){margin-left:auto}
+.shortRow{padding:10px 14px;margin-top:12px;border-radius:14px;background:var(--soft);color:var(--accent);flex-wrap:wrap}
+.shortRow button{margin-left:auto}
+#short-clock{font-variant-numeric:tabular-nums}
+#spreadRows table{width:100%;border-collapse:collapse;margin:14px 0;text-align:left}
+#spreadRows :is(td,th){padding:7px;border-bottom:1px solid var(--line)}
+#spreadRows td:last-child{font-weight:700;color:var(--accent)}
+.changes{overflow-wrap:anywhere}
+.changes>div:first-child{justify-content:space-between;border-radius:14px;background:var(--soft);padding:15px 12px;color:var(--accent);margin:15px 0;flex-wrap:wrap}
+.changes p{font-size:14px;margin:10px 0}
+.changes .actions{justify-content:flex-end;margin-top:20px}
+.import-fail{color:var(--accent);font-weight:bold}
+#saveWarning:not(:empty){flex-wrap:wrap;justify-content:center;padding:10px 16px;background:#ffefce;color:#623b10;position:sticky;top:0;z-index:12;font-size:14px}
+#saveWarning .chip{color:#623b10;background:white}
+.mistakeLinks{margin-bottom:22px}
+#localFile :is(img,audio){width:100%;border:0}
+#localFile a{display:inline-block;margin-top:6px}
+#localFile h3,.lookup,.wordrow,.quickbtn,.answer,.quiz,.lib,.changes{overflow-wrap:anywhere;min-width:0}
+#localFile pre{max-height:65vh;overflow:auto;overflow-wrap:anywhere}
+.quiz .choices{margin-top:16px}
+#noVoice{margin-bottom:6px}
+#spelling input{min-width:0}
+@media(max-width:960px){
+  .lastPlace{max-width:180px}
+  .dailyLead .hero{min-height:298px}
+}
+@media(max-width:840px){
+  .homeFlow{gap:15px}
+  .homeFlow .dashboard{display:contents}
+  .homeFlow .sp-card{order:2}
+  .homeFlow .target{order:3}
+  .routeLinks{order:1;gap:4px 13px}
+  .route{order:4}.games{order:5}.quick{order:6}
+  .seeWeek{grid-column:1/-1;grid-row:6;justify-content:flex-end;margin-top:8px}
+  .dailyLead .hero{min-height:265px}
+  .dailyLead .heroBody{padding-block:21px}
+  .studyPaths{gap:14px}
+  .studyPaths .btn.cta{padding:10px 18px;margin-top:17px}
+  .shortRow small{display:none}
+}
+@media(max-width:620px){
+  .dailyLead .hero{min-height:244px}
+  .dailyLead .hero:before{background-position:center,70% center;background-size:cover,auto 100%;right:-8%}
+  .dailyLead .heroBody{padding-block:18px}
+  .dailyLead .hero h1{font-size:clamp(21px,6vw,27px)}
+  .studyPaths .btn.cta{margin-top:16px;min-height:40px;font-size:15px}
+  .shortcut{font-size:12px;padding:9px;gap:5px}
+  .lastPlace{font-size:11px;max-width:150px}
+  .numbers i{margin:0 2px}
+  .seeWeek{justify-content:center}
+  .studyPaths .btn,.shortcut{min-height:40px}
+}
+@media(max-width:374px){
+  .dailyLead .hero:before{background-position:center,69% center;right:-13%}
+  .dailyLead .hero{min-height:228px}
+  .dailyLead .numbers{gap:3px}
+  .dailyLead .hero h1{font-size:20px}
+  .changes>div:first-child{font-size:13px;padding:10px;gap:6px}
+  .mistakeLinks .btn{padding:9px}
 }
 </style></head><body><header id="top"></header><main id="main"></main>
 <div id="toast" role="status"></div><dialog id="popup"></dialog>
@@ -3611,6 +3813,7 @@ const words = [
 return {words}})();
 const {icon,flame,island}=(()=>{
 const paths={
+ timer:'M9 2h6m-3 1v2m6 3 2-2M12 9v5l3 1m5-2a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
  home:'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
  map:'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2ZM9 3v15m6-12v15',
  game:'M8 6h8c3 0 4 1 5 6s2 9-2 8l-4-4H9l-4 4c-4 1-3-3-2-8s2-6 5-6ZM6 11h4m-2-2v4m7-1h.1m2-2h.1',
@@ -3654,7 +3857,7 @@ function island(n,locked,done){
 }
 
 return {icon,flame,island}})();
-const {normalizePlan,planCard,editPlan}=(()=>{
+const {normalizePlan,dailyTarget,planCard,editPlan}=(()=>{
 // Work with calendar dates throughout. UTC here represents a local date label,
 // so a daylight-saving transition never changes the number of study days.
 const stages = ['基础积累', '专项强化', '套题模考', '考前冲刺']
@@ -3666,16 +3869,24 @@ function dateNumber(value) {
 }
 const dateLabel = n => new Date(n*dayMs).toISOString().slice(0,10)
 
+const validScore = score => Number.isFinite(score) && score>=1 && score<=9 && Number.isInteger(score*2)
+const maxCap = 9999
+
 function normalizePlan(value) {
   if (value == null) return null
-  const {score, examDate, stage, startDate} = value
-  if (typeof value !== 'object' || Array.isArray(value) || !Number.isFinite(score) ||
-      score < 1 || score > 9 || !Number.isInteger(score*2) || !stages.includes(stage) ||
-      !Number.isFinite(dateNumber(examDate)) || (startDate !== undefined &&
-      (!Number.isFinite(dateNumber(startDate)) || startDate > examDate))) {
-    throw Error('备考计划的目标分、日期或阶段无效')
+  const {score, examDate, stage, startDate, startScore, dailyCap} = value
+  if (typeof value !== 'object' || Array.isArray(value) || !validScore(score) ||
+      !stages.includes(stage) || !Number.isFinite(dateNumber(examDate)) ||
+      (startDate!==undefined && (!Number.isFinite(dateNumber(startDate)) || startDate>examDate)) ||
+      (startScore!=null && !validScore(startScore)) ||
+      (dailyCap!==undefined && (!Number.isInteger(dailyCap) || dailyCap<1 || dailyCap>maxCap))) {
+    throw Error('备考计划的分数、日期、阶段或新词上限无效')
   }
-  return startDate === undefined ? {score,examDate,stage} : {score,examDate,stage,startDate}
+  const clean = {score,examDate,stage}
+  if (startDate!==undefined) clean.startDate=startDate
+  if (startScore!=null) clean.startScore=startScore
+  if (dailyCap!==undefined) clean.dailyCap=dailyCap
+  return clean
 }
 
 // Only first encounters count as new study. Due and mastered can overlap.
@@ -3703,22 +3914,56 @@ function planStats(s,deck,today) {
     dayCount:[...first.values()].filter(n=>n===now).length}
 }
 
+function capacity(days, cap, learnedToday) {
+  if (!days) return 0
+  return cap*(days-1) + Math.max(0,cap-learnedToday)
+}
+
 function pace(stats, plan, goal) {
   const {now,monday,first,dayCount,weekCount,unseen} = stats
-  const days = plan ? dateNumber(plan.examDate)-now : null
-  if (days===0) return {days,dailyGoal:dayCount,weeklyGoal:weekCount}
-  // Use the remaining vocabulary at the start of the day/week. Studying a
-  // word must move the progress bar, without moving that day's finish line.
-  const dailyPool = unseen+dayCount
-  const start = days>0 && plan.startDate ? Math.max(monday,Math.min(now,dateNumber(plan.startDate))) : monday
-  const prior = [...first.values()].filter(n=>n<start).length
-  const weeklyPool = unseen+weekCount-prior
-  const fallback = Math.max(1,Math.min(100,Number(goal)||20))
-  const dailyGoal = days>0 ? Math.ceil(dailyPool/days) : Math.min(fallback,dailyPool)
-  const span = days>0 ? days+now-start : 7
-  const weeklyPace = days>0 ? Math.ceil(weeklyPool/span) : fallback
-  const weeklyGoal = prior+Math.min(weeklyPool,weeklyPace*Math.min(span,monday+7-start))
-  return {days,dailyGoal,weeklyGoal}
+  const fallback = Number.isInteger(goal) && goal>0 ? goal : 20
+  const start = plan?.startDate ? dateNumber(plan.startDate) : monday
+  const end = plan ? dateNumber(plan.examDate) : monday+7
+  const days = plan ? end-now : null
+  const begin = Math.max(start, now)
+  const studyDays = Math.max(0,end-begin)
+  const active = start<=now && now<end
+  const learned = start<=now ? dayCount : 0
+  // Legacy plans have no explicit cap. Preserve their original pace until edited.
+  const cap = plan ? plan.dailyCap ?? Math.max(100, stats.total) : fallback
+  const pool = unseen + learned
+  const pacePerDay = plan ? (studyDays ? Math.ceil(pool/studyDays) : 0) : fallback
+  const suggested = Math.min(pool,cap,pacePerDay)
+  const dailyGoal = active ? suggested : 0
+  const left = Math.max(0,dailyGoal-dayCount)
+
+  // Reconstruct Monday's pool; past progress stays visible even if the plan
+  // starts midweek. Missed days must not make the weekly target unreachable.
+  const weekStart = Math.max(monday,start)
+  const prior = [...first.values()].filter(n=>n<weekStart).length
+  const weekPool = unseen+weekCount-prior
+  const span = Math.max(0,end-weekStart)
+  const weeklyPace = plan && span ? Math.min(cap,Math.ceil(weekPool/span)) : cap
+  const weekEnd = Math.min(end,monday+7)
+  const weeklyGoal = span && weekEnd>begin ? Math.min(
+    prior+Math.min(weekPool,weeklyPace*(weekEnd-weekStart)),
+    weekCount+capacity(weekEnd-begin,cap,learned)
+  ) : 0
+
+  const available = capacity(studyDays,cap,learned)
+  const gap = plan ? Math.max(0,unseen-available) : 0
+  // If today's usage already exceeds the new cap, only the remaining full
+  // days count. Otherwise the first day has just its unused capacity.
+  const requiredCap = studyDays>1
+    ? Math.min( Math.ceil(pool/studyDays), Math.ceil(unseen/(studyDays-1)) )
+    : studyDays===1 ? pool : 0
+  const neededDays = 1+Math.ceil(Math.max(0,unseen-Math.max(0,cap-learned))/cap)
+  const laterExam = gap && begin+neededDays<=dateNumber('9999-12-31') ? dateLabel(begin+neededDays) : null
+  return {days,studyDays,active,suggested,dailyGoal,left,weeklyGoal,gap,available,requiredCap,laterExam}
+}
+
+function dailyTarget(s,deck,todayString) {
+  return pace(planStats(s,deck,todayString),normalizePlan(s.plan),s.goal).left
 }
 
 function remaining(days) {
@@ -3739,31 +3984,53 @@ const planIcon = `<svg class="sp-art" viewBox="0 0 58 58" width="56" height="56"
 </svg>`
 const pen = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true" width="15" height="15"><path d="M3 17l1-4L14 3a2 2 0 0 1 3 3L7 16zM12 5l3 3"/></svg>'
 
-function meter(label,n,goal,examDay) {
-  const empty = examDay ? '不安排' : '已学完'
-  const pct = goal ? Math.min(100,n*100/goal) : examDay ? 0 : 100
+function meter(label,n,goal,inactive) {
+  const empty = inactive ? n ? n+' 词' : '不安排' : '已学完'
+  const pct = goal ? Math.min(100,n*100/goal) : inactive ? 0 : 100
   return `<div class="sp-meter"><div><span>${label}</span><b>${goal ? n+' / '+goal : empty}</b></div>
     <div role="progressbar" aria-label="${label}" aria-valuenow="${Math.round(pct)}" aria-valuetext="${goal ? '已学 '+n+' 词，目标 '+goal+' 词' : empty}"><i style="width:${pct}%"></i></div></div>`
 }
 
-function planCard(s,deck,todayString) {
+function planCard(s,deck,todayString,scheduledDue) {
   const plan=normalizePlan(s.plan)
   const stats=planStats(s,deck,todayString)
-  const {days,dailyGoal,weeklyGoal}=pace(stats,plan,s.goal)
-  const numbers=[['词库总词数',stats.total],['已掌握',stats.mastered],['今日待复习',stats.due],['剩余未学',stats.unseen]]
+  const {days,active,dailyGoal,weeklyGoal,gap}=pace(stats,plan,s.goal)
+  const numbers=[['词库总词数',stats.total],['已掌握',stats.mastered],['今日待复习',scheduledDue??stats.due],['剩余未学',stats.unseen]]
   const sub = plan ? remaining(days)+' · '+plan.stage : '设置目标分、考试日期与阶段'
+  const headline = active ? (plan?'今日计划':'每日新词参考')+' <b>'+dailyGoal+' 词</b>'
+    : days>0 ? plan.startDate+' 开始' : days===0 ? '考试日 · 优先回顾' : '请更新考试日期'
+  const detail = gap ? '<small class="sp-gap">缺口 '+gap+' 词</small>'
+    : dailyGoal>100 ? '<small>高于打卡上限</small>'
+    : plan?.dailyCap && active ? '<small>上限 '+plan.dailyCap+' 词</small>' : ''
   return `<section class="sp-card" aria-label="我的目标与学习计划">
-    <button type="button" class="sp-goal" data-do="plan" aria-label="${plan?'编辑备考计划':'设置备考计划'}">
+    <button type="button" class="sp-goal" data-do="plan" aria-label="${plan?'编辑备考计划，目标总分 '+plan.score.toFixed(1)+'，'+sub:'设置备考计划'}">
       ${planIcon}<span><span class="sp-title">${plan?'目标总分 <strong>'+plan.score.toFixed(1)+'</strong>':'设置备考目标'} ${pen}</span>
       <small>${sub}</small></span>
     </button>
     <dl class="sp-stats">${numbers.map(([t,n])=>'<div><dt>'+t+'</dt><dd>'+n+'</dd></div>').join('')}</dl>
     <div class="sp-pace">
-      <div class="sp-tips">${days===0?'考试日 · 优先回顾':(days>0?'建议每日新词':'每日新词参考')+' <b>'+dailyGoal+' 词</b>'}
-        ${days>0 && dailyGoal>100?'<small>高于打卡上限</small>':''}</div>
-      <div class="sp-bars">${meter('今日新词',stats.dayCount,dailyGoal,days===0)}${meter('本周新词',stats.weekCount,weeklyGoal,days===0)}</div>
+      <div class="sp-tips">${headline}${detail}</div>
+      <div class="sp-bars">${meter('今日新词',stats.dayCount,dailyGoal,!active)}${meter('本周新词',stats.weekCount,weeklyGoal,!active)}</div>
     </div>
   </section>`
+}
+
+function suggestion(stats,plan,p) {
+  const {days,studyDays,active,suggested,dailyGoal,left,weeklyGoal,gap,available,requiredCap,laterExam}=p
+  if (!stats.unseen) return '词库已学完，今天有 '+stats.due+' 词待复习。'
+  const status = active ? '今日计划 '+dailyGoal+' 词，还可学 '+left+' 词。'
+    : days<=0 ? '今天不安排新词，优先回顾 '+stats.due+' 个到期词。'
+    : studyDays ? plan.startDate+' 起，建议每天学 '+suggested+' 词。' : '学习开始日与考试日相同，暂无学习时间。'
+  const week = weeklyGoal ? '本周计划 '+weeklyGoal+' 词，已学 '+stats.weekCount+' 词。' : ''
+  let html = '<strong>'+remaining(days)+' · 剩余未学 '+stats.unseen+' 词</strong><br>'+status+week
+  if (gap) {
+    html+='<div class="sp-shortfall">考前还可学 '+available+' 词，<b>缺口 '+gap+' 词</b>。可保留当前安排，或调整计划后保存。</div>'
+    const actions=[]
+    if (requiredCap && requiredCap<=maxCap) actions.push('<button type="button" data-adjust="dailyCap" value="'+requiredCap+'">上限调至 '+requiredCap+' 词</button>')
+    if (laterExam) actions.push('<button type="button" data-adjust="examDate" value="'+laterExam+'">考试改至 '+laterExam+'</button>')
+    if (actions.length) html+='<div class="sp-adjust">'+actions.join('')+'</div>'
+  }
+  return html
 }
 
 function editPlan(s,deck,todayString,onSave) {
@@ -3775,38 +4042,63 @@ function editPlan(s,deck,todayString,onSave) {
   dialog.setAttribute('aria-labelledby','sp-heading')
   const options=(values,v)=>values.map(x=>'<option'+(x===v?' selected':'')+'>'+x+'</option>').join('')
   const scores=Array.from({length:17},(_,i)=>(9-i*.5).toFixed(1))
-  const date=plan && plan.examDate>=todayString ? plan.examDate : ''
+  const date=plan?.examDate || ''
+  const start=plan?.startDate || (date && date<todayString ? date : todayString)
   dialog.innerHTML=`<form>
     <div class="row"><h2 id="sp-heading">我的目标与学习计划</h2>
       <button type="button" aria-label="关闭计划" class="tool"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M5 15 15 5"/></svg></button></div>
     <div class="sp-fields">
-      <label>目标总分<select name="score">${options(scores,(plan?.score??7).toFixed(1))}</select></label>
+      <label>目标总分<select name="score">${options(scores,(plan?.score??8).toFixed(1))}</select></label>
+      <label>起始分数 <small>选填</small><select name="startScore"><option value="">暂不填写</option>${options(scores,plan?.startScore?.toFixed(1))}</select></label>
+      <label class="sp-date">开始学习日期<input type="date" name="startDate" max="9999-12-31" value="${start}" required></label>
+      <label class="sp-date">预计考试日期<input type="date" name="examDate" min="${todayString}" max="9999-12-31" value="${date}" required></label>
       <label>当前阶段<select name="stage">${options(stages,plan?.stage||stages[0])}</select></label>
-      <label>预计考试日期<input type="date" name="examDate" min="${todayString}" max="9999-12-31" value="${date}" required></label>
+      <label>每日新词上限<input type="number" name="dailyCap" inputmode="numeric" min="1" max="${maxCap}" step="1" value="${plan?.dailyCap??100}" required></label>
     </div>
     <div class="sp-suggest" role="status"></div>
     <label class="sp-check"><input type="checkbox" name="sync"><span></span></label>
-    <p class="hint">计划只统计初学的新词，打卡也计入复习。每周一重算周计划，考试当天不安排冲刺新词。</p>
+    <p class="hint">新词只算首次学习，打卡还包括复习。每周一重算周计划，考试当天不安排新词。分数仅作记录，不根据词汇量估分。</p>
+    <div class="sp-error" role="alert"></div>
     <div class="sp-save"><button type="button" class="btn light">取消</button><button type="submit" class="btn">保存计划</button></div>
   </form>`
   const form=dialog.querySelector('form'), f=form.elements
   const output=dialog.querySelector('.sp-suggest'), hint=dialog.querySelector('.sp-check span')
+  const error=dialog.querySelector('.sp-error')
   function preview() {
-    const examDate=f.examDate.value
-    const ok=f.examDate.validity.valid && Number.isFinite(dateNumber(examDate))
-    const startDate=plan?.examDate===examDate && plan.startDate ? plan.startDate : todayString
-    const next=ok ? normalizePlan({score:Number(f.score.value),stage:f.stage.value,examDate,startDate}) : null
-    const {days,dailyGoal,weeklyGoal}=pace(stats,next,s.goal)
-    const syncTo=days>0 && stats.unseen ? Math.min(100,dailyGoal) : 0
+    error.textContent=''
+    const examDate=f.examDate.value, startDate=f.startDate.value
+    const dailyCap=Number(f.dailyCap.value)
+    const invalidOrder=startDate && examDate && startDate>examDate
+    f.startDate.setCustomValidity(invalidOrder?'开始学习日期不能晚于考试日期':'')
+    let next=null, syncTo=0
+    if (!f.dailyCap.validity.valid) output.textContent='每日新词上限需为 1 至 '+maxCap+' 之间的整数。'
+    else if (!Number.isFinite(dateNumber(examDate))) output.textContent='剩余未学 '+stats.unseen+' 词。选择考试日期，计算新词安排。'
+    else if (!Number.isFinite(dateNumber(startDate))) output.textContent='请选择开始学习日期。'
+    else if (invalidOrder) output.textContent='开始学习日期不能晚于考试日期。'
+    else {
+      next=normalizePlan({score:Number(f.score.value),stage:f.stage.value,examDate,startDate,
+        dailyCap,startScore:f.startScore.value ? Number(f.startScore.value) : undefined})
+      const p=pace(stats,next,s.goal)
+      output.innerHTML=suggestion(stats,next,p)
+      if (stats.unseen && p.studyDays) syncTo=Math.min(100,p.suggested)
+      if (examDate<todayString) {
+        error.textContent='考试日期已过，请更新后再保存。'
+        next=null
+      }
+    }
     f.sync.disabled=!syncTo
     if (!syncTo) f.sync.checked=false
-    hint.textContent=syncTo?'同时将每日打卡目标设为 '+syncTo+' 词'+(dailyGoal>100?'（上限）':''):'同时调整每日打卡目标'
-    output.textContent=!ok ? '剩余未学 '+stats.unseen+' 词。选择考试日期，计算建议量。'
-      : !stats.unseen ? '词库已学完，今天有 '+stats.due+' 词待复习。'
-      : days===0 ? '今天考试，优先回顾 '+stats.due+' 个到期词。'
-      : remaining(days)+'，剩余未学 '+stats.unseen+' 词。建议今日新学 '+dailyGoal+' 词，本周共学 '+weeklyGoal+' 词。'
+    hint.textContent=syncTo?'同时将每日打卡目标设为 '+syncTo+' 词'+(syncTo===100?'（上限）':''):'同时调整每日打卡目标'
     return {next,syncTo}
   }
+  output.addEventListener('click',event=>{
+    const btn=event.target.closest('[data-adjust]')
+    if (!btn) return
+    const field=f[btn.dataset.adjust]
+    field.value=btn.value
+    preview()
+    field.focus()
+  })
   form.addEventListener('input',preview)
   form.addEventListener('submit',event=>{
     event.preventDefault()
@@ -3814,6 +4106,7 @@ function editPlan(s,deck,todayString,onSave) {
     if (!next) return
     const saved=onSave(next,f.sync.checked && syncTo ? syncTo : undefined)
     if (saved!==false) dialog.close()
+    else error.textContent='计划未能保存。请先备份学习进度，再重试。'
   })
   for (const b of form.querySelectorAll('button[type=button]')) b.onclick=()=>dialog.close()
   dialog.onclose=()=>dialog.remove()
@@ -3822,14 +4115,173 @@ function editPlan(s,deck,todayString,onSave) {
   dialog.showModal()
 }
 
-return {normalizePlan,planCard,editPlan}})();
+return {normalizePlan,dailyTarget,planCard,editPlan}})();
+const {freshExtras,restoreExtras,saveRun,allocations,heldBack,studyKey,undoKey,currentWriting,importWriting,previewChanges,replaceProgress}=(()=>{
+// Only plain data crosses reloads and backup boundaries. In particular, the
+// queue contains stable word IDs, not indexes into one release's vocabulary.
+const freshExtras=()=>({history:[],retests:{},spread:null,runs:{},lastRun:null})
+
+function restoreExtras(src,validWord,date) {
+  const out=freshExtras()
+  if(src.version<3)return out
+  const check=x=>{if(!x)throw Error('复习历史或续学位置无效，原档未修改')}
+  const integer=x=>Number.isSafeInteger(x)&&x>=0
+  const object=x=>x&&typeof x==='object'&&!Array.isArray(x)
+  const ids=x=>Array.isArray(x)&&x.every(validWord)
+  check(Array.isArray(src.history)&&object(src.retests)&&object(src.runs))
+  for(const e of src.history){
+    check(e&&validWord(e.word)&&date(e.day)&&date(e.due)&&integer(e.at)&&[1,2,3].includes(e.rating)&&['read','listen','write'].includes(e.mode))
+    out.history.push({word:e.word,day:e.day,at:e.at,rating:e.rating,mode:e.mode,due:e.due})
+  }
+  for(const [k,v] of Object.entries(src.retests)){
+    check(validWord(k)&&integer(v)&&v<=8640000000000000)
+    out.retests[k]=v
+  }
+  if(src.spread!=null){
+    const {start,days,words}=src.spread
+    check(date(start)&&[2,3,5,7].includes(days)&&ids(words)&&new Set(words).size===words.length)
+    out.spread={start,days,words:[...words]}
+  }
+  for(const [slot,r] of Object.entries(src.runs)){
+    check(['main','short','practice','cards'].includes(slot)&&object(r)&&ids(r.ids)&&integer(r.i)&&r.i<r.ids.length&&integer(r.at))
+    const common={ids:[...r.ids],i:r.i,at:r.at}
+    if(slot==='practice'){
+      const {kind,failed,done,right,answered,selected,typed}=r
+      check(['pair','syn','listen','spell','dictate','read'].includes(kind)&&r.ids.length<=6)
+      for(const list of [failed,done,right]){
+        check(Array.isArray(list)&&list.every(x=>integer(x)&&x<r.ids.length)&&new Set(list).size===list.length)
+      }
+      check(right.length===r.ids.length&&typeof answered==='boolean'&&typeof selected==='boolean'&&typeof typed==='string'&&typed.length<=80)
+      out.runs[slot]={...common,kind,failed,done,right,answered,selected,typed}
+    }else{
+      const {title,unit,reviews,fuzzy,flip,xp,was,ms}=r
+      check(typeof title==='string'&&title.length<=600&&ids(reviews)&&ids(fuzzy)&&typeof flip==='boolean'&&integer(xp))
+      check([unit,was].every(x=>Number.isInteger(x)&&x>=-1&&x<120))
+      check(integer(ms)&&ms<=600000)
+      out.runs[slot]={...common,title,unit,reviews,fuzzy,flip,xp,was,ms}
+    }
+  }
+  check(src.lastRun===null||Object.hasOwn(out.runs,src.lastRun))
+  out.lastRun=src.lastRun
+  return out
+}
+
+function saveRun(s,slot,run,now=Date.now()) {
+  if(run){
+    s.runs[slot]={...run,at:now}
+    s.lastRun=slot
+  }else{
+    delete s.runs[slot]
+    s.lastRun=Object.keys(s.runs).sort((a,b)=>s.runs[b].at-s.runs[a].at)[0]||null
+  }
+}
+
+function allocations(total,days){
+  const low=Math.floor(total/days)
+  return Array.from({length:days},(_,i)=>low+(i<total%days?1:0))
+}
+
+// Future slices never alter card intervals. Overdue, unfinished slices roll
+// forward. A deliberate extra review or new mistake cancels that word's hold.
+function heldBack(s,today){
+  const plan=s.spread
+  if(!plan)return new Set()
+  const n=Math.max(0,Math.round((Date.parse(today)-Date.parse(plan.start))/86400000)+1)
+  const limit=allocations(plan.words.length,plan.days).slice(0,n).reduce((a,b)=>a+b,0)
+  return new Set(plan.words.slice(limit).filter(k=>s.cards[k]?.last<plan.start))
+}
+
+const studyKey='ain.study.1'
+const undoKey='ain.study.beforeImport'
+const fields=['draft1','draft2','prompt1','prompt2']
+const coachKey=name=>'ain.coach.'+name
+function currentWriting(storage){
+  return Object.fromEntries(fields.map(k=>[k,storage.getItem(coachKey(k))||'']))
+}
+
+function importWriting(input,existing){
+  if(input===undefined)return {...existing}
+  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('备份草稿格式无效')
+  const clean={...existing}
+  for(const k of fields){
+    if(!Object.hasOwn(input,k))continue
+    if(typeof input[k]!=='string'||input[k].length>12000)throw Error('备份草稿无效或过长')
+    clean[k]=input[k]
+  }
+  return clean
+}
+
+// Report record counts, not byte counts. Equal records are left out. For
+// replacement, an existing record absent in the backup will also be removed.
+function previewChanges(current,incoming){
+  // A freshly scheduled card and a reloaded one can have different field order.
+  function canonical(v){
+    if(Array.isArray(v))return v.map(canonical)
+    if(v&&typeof v==='object')return Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])]))
+    return v
+  }
+  const encoded=v=>JSON.stringify(canonical(v))
+  const rows=data=>{
+    const map=new Map()
+    for(const group of ['cards','daily','wrongDays','errors','retests','runs','writing']){
+      for(const [name,v] of Object.entries(data[group]||{})){
+        if(group!=='writing'||v)map.set(group+':'+name,encoded(v))
+      }
+    }
+    for(const [i,b] of data.books.entries())map.set('book:'+i+':'+b.name,encoded(b.words))
+    for(const k of data.bookmarks)map.set('saved:'+k,'1')
+    for(const [i,e] of data.history.entries())map.set('log:'+i,encoded(e))
+    for(const k of ['plan','goal','xp','unlocked','theme','accent','spread','lastRun']){
+      if(data[k]!=null)map.set(k,encoded(data[k]))
+    }
+    return map
+  }
+  const a=rows(current),b=rows(incoming)
+  let added=0,conflicts=0,removed=0
+  for(const [k,v] of b){
+    if(!a.has(k))added++
+    else if(a.get(k)!==v)conflicts++
+  }
+  for(const k of a.keys())if(!b.has(k))removed++
+  return {added,conflicts,removed,overwritten:conflicts+removed}
+}
+
+// Snapshot the pre-import state first. Replace the live study key last, so
+// quota errors cannot leave a new study record with the old draft content.
+function replaceProgress(storage,current,incoming,undo=false){
+  const live=storage.getItem(studyKey)
+  const priorUndo=storage.getItem(undoKey)
+  const prior=fields.map(k=>[coachKey(k),storage.getItem(coachKey(k))])
+  const {writing,...data}=incoming
+  const next=JSON.stringify(data)
+  const write=(k,value)=>value===null?storage.removeItem(k):storage.setItem(k,value)
+  try{
+    if(!undo)storage.setItem(undoKey,JSON.stringify(current))
+    for(const [k,v] of prior){
+      const value=writing[k.slice('ain.coach.'.length)]||null
+      if(value!==v)write(k,value)
+    }
+    if(undo)storage.removeItem(undoKey)
+    storage.setItem(studyKey,next)
+    return next
+  }catch(error){
+    // Remove new values before restoring any larger old ones.
+    const changed=[...prior,[undoKey,priorUndo],[studyKey,live]].filter(([k,v])=>storage.getItem(k)!==v)
+    for(const [k] of changed)storage.removeItem(k)
+    for(const [k,v] of changed)write(k,v)
+    throw error
+  }
+}
+
+return {freshExtras,restoreExtras,saveRun,allocations,heldBack,studyKey,undoKey,currentWriting,importWriting,previewChanges,replaceProgress}})();
 const {day,initial,schedule,plan,reviewQueue,requeue,updateGoal,streak,id,safeWord,learn,optionsFor,parseBook,restore}=(()=>{
+
 
 function day(offset=0,now=new Date()){
   const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+offset)
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 }
-const initial=()=>({version:2,cards:{},daily:{},books:[],goal:20,xp:0,errors:{},wrongDays:{},theme:'light',accent:'GB',plan:null,unlocked:0,bookmarks:[]})
+const initial=()=>({...freshExtras(),version:3,cards:{},daily:{},books:[],goal:20,xp:0,errors:{},wrongDays:{},theme:'light',accent:'GB',plan:null,unlocked:0,bookmarks:[]})
 const ladder=[1,2,4,7,15,30]
 function schedule(card={},rating,now=new Date()){
   if(![1,2,3].includes(rating))throw Error('请选择记忆程度')
@@ -3858,10 +4310,10 @@ function requeue(session,w,rating){
     arr.splice(Math.max(i+2,Math.ceil((arr.length+i+1)/2)),0,w)
   }else arr.splice(i+2,0,w)
 }
-function updateGoal(s,n){
+function updateGoal(s,n,date=day()){
   if(!Number.isInteger(n)||n<1||n>100)throw Error('请输入 1 到 100 之间的整数')
   s.goal=n
-  const log=s.daily[day()]
+  const log=s.daily[date]
   if(log&&log.list.length>=n&&!log.done){log.done=true;s.xp+=20}
 }
 function streak(s){
@@ -3871,8 +4323,10 @@ function streak(s){
 }
 const id=w=>w.word.trim().toLowerCase()
 const safeWord=x=>typeof x==='string'&&/^[a-zA-Z][a-zA-Z’' -]{0,70}$/.test(x)&&!Object.hasOwn(Object.prototype,x.toLowerCase())
-function learn(s,w,rating){
-  const k=id(w),today=day(),prev=s.cards[k]
+function learn(s,w,rating,mode='read',now=new Date()){
+  const k=id(w),today=day(0,now),prev=s.cards[k]
+  const next=plan(prev,rating,now)
+  if(!['read','listen','write'].includes(mode))throw Error('未知练习类型')
   const log=s.daily[today]??={list:[],done:false,newWords:[]}
   log.newWords??=[]
   if(!prev&&!log.newWords.includes(k))log.newWords.push(k)
@@ -3883,9 +4337,11 @@ function learn(s,w,rating){
   }else if(rating===1){
     delete s.errors[k]
     if(!log.list.includes(k)){log.list.push(k);s.xp+=10}
-    updateGoal(s,s.goal)
+    updateGoal(s,s.goal,today)
   }
-  s.cards[k]=plan(prev,rating)
+  s.cards[k]=next
+  s.history.push({word:k,day:today,at:now.getTime(),rating,mode,due:next.due})
+  if(s.retests[k]<=now.getTime())delete s.retests[k]
 }
 function optionsFor(pool,kind){
   const seen=new Set()
@@ -3913,8 +4369,8 @@ function csv(text){
   return rows
 }
 const clean=v=>typeof v==='string'?v.trim().slice(0,600):''
-function parseBook(text,name='words.txt'){
-  if(text.length>3000000)throw Error('单次导入请控制在 3 MB 内')
+function parseBook(text,name='words.txt',stored=false){
+  if(!stored&&text.length>3000000)throw Error('单次导入请控制在 3 MB 内')
   text=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim()
   let rows
   if(/\.json$/i.test(name)){
@@ -3947,7 +4403,7 @@ function parseBook(text,name='words.txt'){
   return [...out.values()]
 }
 function restore(obj){
-  if(!obj||![1,2].includes(obj.version)||!Array.isArray(obj.books)||!Number.isInteger(obj.goal)||obj.goal<1||obj.goal>100||!Number.isSafeInteger(obj.xp)||obj.xp<0)throw Error('备份版本或格式不正确')
+  if(!obj||![1,2,3].includes(obj.version)||!Array.isArray(obj.books)||!Number.isInteger(obj.goal)||obj.goal<1||obj.goal>100||!Number.isSafeInteger(obj.xp)||obj.xp<0)throw Error('备份版本或格式不正确')
   const result=initial()
   result.goal=obj.goal;result.xp=obj.xp
   result.plan=normalizePlan(obj.plan)
@@ -3963,6 +4419,11 @@ function restore(obj){
   }
   const list=v=>Array.isArray(v)&&v.every(safeWord)
   function check(ok){if(!ok)throw Error('学习记录损坏，未覆盖当前进度')}
+  for(const group of [obj.cards,obj.daily,obj.errors,obj.wrongDays])check(group&&typeof group==='object'&&!Array.isArray(group))
+  if(obj.version===3){
+    check(list(obj.bookmarks)&&Number.isSafeInteger(obj.unlocked)&&obj.unlocked>=0&&obj.unlocked<120)
+    check(['dark','light'].includes(obj.theme)&&['US','GB'].includes(obj.accent))
+  }
   for(const [k,v] of Object.entries(obj.cards)){
     check(safeWord(k)&&date(v.last)&&date(v.due)&&Number.isFinite(v.ease)&&[1,2,3,4].includes(v.rating)&&[v.reps,v.interval].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=365000))
     check(legacy||v.rating!==4)
@@ -3970,20 +4431,288 @@ function restore(obj){
       rating:legacy?(v.rating===1?3:1):v.rating,priority:legacy?(v.rating===1?2:0):([1,2].includes(v.priority)?v.priority:0),
       mastered:v.mastered===true||(legacy?v.rating>1:v.rating===1)}
   }
+  function normalized(words){
+    const keys=words.map(w=>w.trim().toLowerCase())
+    const distinct=[...new Set(keys)]
+    check(obj.version!==3||distinct.length===words.length)
+    return distinct
+  }
   const prior=new Set()
   for(const [k,v] of Object.entries(obj.daily).sort(([a],[b])=>a.localeCompare(b))){
     check(date(k)&&list(v.list)&&typeof v.done==='boolean'&&(v.newWords==null||list(v.newWords)))
-    const newWords=v.newWords??v.list.filter(w=>!prior.has(w))
-    v.list.forEach(w=>prior.add(w))
-    result.daily[k]={list:v.list,done:v.done,newWords}
+    const credited=normalized(v.list)
+    const newWords=v.newWords?normalized(v.newWords):credited.filter(w=>!prior.has(w))
+    credited.forEach(w=>{
+      prior.add(w)
+      if(legacy&&result.cards[w])result.cards[w].mastered=true
+    })
+    result.daily[k]={list:credited,done:v.done,newWords}
   }
   for(const [k,v] of Object.entries(obj.errors)){check(safeWord(k)&&Number.isSafeInteger(v)&&v>=0);result.errors[k]=v}
-  for(const [k,v] of Object.entries(obj.wrongDays)){check(date(k)&&list(v));result.wrongDays[k]=v}
-  result.books=obj.books.map(b=>({name:clean(b.name),words:parseBook(JSON.stringify(b.words),'book.json')}))
+  for(const [k,v] of Object.entries(obj.wrongDays)){check(date(k)&&list(v));result.wrongDays[k]=normalized(v)}
+  result.books=obj.books.map(b=>{
+    check(b&&Array.isArray(b.words)&&typeof b.name==='string'&&b.name.length<=600)
+    const words=parseBook(JSON.stringify(b.words),'book.json',true)
+    check(words.length===b.words.length)
+    return {name:clean(b.name),words}
+  })
+  Object.assign(result,restoreExtras(obj,safeWord,date))
   return result
 }
 
 return {day,initial,schedule,plan,reviewQueue,requeue,updateGoal,streak,id,safeWord,learn,optionsFor,parseBook,restore}})();
+const {insightStats,insightSelection,openInsights}=(()=>{
+
+
+const key = word => typeof word==='string' ? word.trim().toLowerCase() : ''
+const text = value => String(value ?? '').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c])
+const modes = {read:'看懂',listen:'听出',write:'主动写出'}
+const titles = {weekly:'学习周报',mistakes:'今日错词练习',repeated:'反复错词'}
+const shortDate = day => day.slice(5).replace('-','/')
+
+// Dates are local calendar labels. Do not subtract 24 hours from a local timestamp.
+function insightStats(s,deck,today) {
+  const end=Date.parse(today+'T00:00:00Z')
+  const week=new Map()
+  for(let n=6;n>=0;n--){
+    const day=new Date(end-n*86400000).toISOString().slice(0,10)
+    week.set(day,new Set())
+  }
+  const words=new Map(deck.map(w=>[key(w.word),w]))
+  const fresh=new Set(), wrong=new Set(), detailed=new Set()
+  const ratings={read:[0,0,0],listen:[0,0,0],write:[0,0,0]}
+  const misses=new Map()
+  for(const [day,seen] of week){
+    const log=s.daily?.[day]
+    for(const word of log?.list||[]) if(key(word)) seen.add(key(word))
+    for(const word of log?.newWords||[]){
+      const k=key(word)
+      if(k){seen.add(k);fresh.add(k)}
+    }
+  }
+  for(const item of s.history||[]){
+    const k=key(item.word), {day,mode,rating}=item
+    if(!k || !day || day>today || ![1,2,3].includes(rating)) continue
+    if(week.has(day)){
+      week.get(day).add(k)
+      if(Object.hasOwn(modes,mode)){
+        ratings[mode][rating-1]++
+        detailed.add(day)
+      }
+    }
+    if(rating===3){
+      if(!misses.has(day)) misses.set(day,new Map())
+      const counts=misses.get(day)
+      counts.set(k,(counts.get(k)||0)+1)
+    }
+  }
+  // Old backups know which words were missed on a given day, but not how often.
+  // Count that evidence once, only when the detailed log has no matching miss.
+  for(const [day,list] of Object.entries(s.wrongDays||{})){
+    if(day>today) continue
+    if(!misses.has(day)) misses.set(day,new Map())
+    const counts=misses.get(day)
+    for(const word of list){
+      const k=key(word)
+      if(k&&!counts.has(k)) counts.set(k,1)
+    }
+  }
+  const totals=new Map()
+  for(const [day,counts] of misses){
+    for(const [k,count] of counts){
+      if(week.has(day)){
+        week.get(day).add(k)
+        wrong.add(k)
+      }
+      if(!words.has(k)) continue
+      if(!totals.has(k)) totals.set(k,{entry:words.get(k),count:0,last:day,at:s.retests?.[k]||0})
+      const row=totals.get(k)
+      row.count+=count
+      if(row.last<day) row.last=day
+    }
+  }
+  const days=Array.from(week,([day,set])=>({day,count:set.size}))
+  const missed=misses.get(today)||new Map()
+  return {
+    days, active:days.filter(d=>d.count).length, detailDays:detailed.size, ratings,
+    studied:new Set([...week.values()].flatMap(set=>[...set])).size, fresh:fresh.size, wrong:wrong.size,
+    mistakes:[...missed.keys()].map(k=>words.get(k)).filter(Boolean), missed:missed.size,
+    repeated:[...totals.values()].filter(w=>w.count>=2).sort((a,b)=>
+      (a.at||Infinity)-(b.at||Infinity)||b.count-a.count||b.last.localeCompare(a.last))
+  }
+}
+
+function weekly(stats) {
+  const {days,active,detailDays,ratings,studied,fresh,wrong}=stats
+  const max=Math.max(1,...days.map(d=>d.count))
+  const numbers=[['学习天数',active],['练习词数',studied],['新词',fresh],['错词',wrong]]
+  return `<div class="in-range">${days[0].day} 至 ${days[6].day}</div>
+    <dl class="in-stats">${numbers.map(([label,n])=>`<div><dt>${label}</dt><dd>${n}</dd></div>`).join('')}</dl>
+    ${detailDays<7?`<p class="in-note">样本不足 · ${detailDays?`近 7 天只有 ${detailDays} 天的作答明细。`:'近 7 天暂无作答明细。'}</p>`:''}
+    <h3>每日练习词数</h3>
+    <ol class="in-days">${days.map(({day,count},i)=>`<li>
+      <b>${count}</b><i style="height:${count?Math.max(4,count/max*50):0}px"></i>
+      <time datetime="${day}">${i===6?'今天':shortDate(day)}</time></li>`).join('')}</ol>
+    <table class="in-modes">
+      <caption>分项作答次数</caption>
+      <thead><tr><th scope="col">练习</th><th scope="col">记得</th><th scope="col">模糊</th><th scope="col">不认识</th></tr></thead>
+      <tbody>${Object.entries(modes).map(([mode,name])=>{
+        const counts=ratings[mode]
+        return `<tr><th scope="row">${name}</th>${counts.some(Boolean)?counts.map(n=>`<td>${n}</td>`).join(''):'<td colspan="3">暂无记录</td>'}</tr>`
+      }).join('')}</tbody>
+    </table>
+    <p class="hint">只统计本地记录。周报词数按周去重，柱状图按天去重。分项次数包含重复作答，缺少明细的旧记录只计入词数和天数。</p>`
+}
+
+function empty(message) {
+  return `<div class="in-empty">${icon('book',32)}<p>${message}</p></div>`
+}
+
+function insightSelection(items,indices) {
+  const chosen=items.filter((_,i)=>indices.has(i))
+  const min=Math.min(3,items.length)
+  return {chosen,min,valid:!!min && chosen.length>=min && chosen.length<=5}
+}
+
+function choose(dialog,{mistakes,missed},start) {
+  const min=Math.min(3,mistakes.length)
+  const body=dialog.querySelector('.in-body')
+  if(!min){
+    body.innerHTML=empty(missed?'今天的错词已不在当前词库中。':'今天还没有错词。答错或选「不认识」的词会出现在这里。')
+    return
+  }
+  body.innerHTML=`<p class="in-guide">${min<3?`今天可练 ${min} 个错词，全部选中即可开始。`:'每轮选 3–5 个错词，再点下方的练习方式。'}
+    ${missed>mistakes.length?`另有 ${missed-mistakes.length} 个词已不在词库中。`:''}</p>
+    <div class="in-choices" role="group" aria-label="选择今日错词">${mistakes.map((entry,i)=>`<label>
+      <input type="checkbox" value="${i}" ${i<min?'checked':''}>
+      <span><b lang="en">${text(entry.word)}</b><small>${text(entry.zh)}</small></span></label>`).join('')}</div>`
+  const footer=document.createElement('footer')
+  const kinds=[['spell','edit','拼写'],['listen','hear','听写'],['read','book','看懂']]
+  footer.innerHTML=`<p role="status"></p><div role="group" aria-label="开始练习">${kinds.map(([kind,image,name])=>
+    `<button type="button" data-practice="${kind}" class="btn${kind==='spell'?'':' light'}">${icon(image,16)}${name}</button>`).join('')}</div>`
+  dialog.append(footer)
+  const inputs=[...body.querySelectorAll('input')]
+  function sync(){
+    const indices=new Set(inputs.filter(input=>input.checked).map(input=>Number(input.value)))
+    const {chosen,valid}=insightSelection(mistakes,indices)
+    for(const input of inputs) input.disabled=!input.checked && chosen.length>=5
+    for(const button of footer.querySelectorAll('button')) button.disabled=!valid
+    const extra=!valid?` · 还需选 ${min-chosen.length} 个`:chosen.length===5?' · 换词请先取消勾选':''
+    footer.querySelector('p').textContent=`已选 ${chosen.length} 个 / 共 ${mistakes.length} 个${extra}`
+    return valid?chosen:null
+  }
+  body.addEventListener('change',sync)
+  footer.onclick=event=>{
+    const button=event.target.closest('button')
+    if(!button) return
+    const chosen=sync()
+    if(chosen) start(button.dataset.practice,chosen)
+  }
+  sync()
+}
+
+function dueLabel(at) {
+  const d=new Date(at)
+  const pad=n=>String(n).padStart(2,'0')
+  return `${d.getMonth()+1} 月 ${d.getDate()} 日 ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function repeated(dialog,rows,start,delay) {
+  const body=dialog.querySelector('.in-body')
+  if(!rows.length){
+    body.innerHTML=empty('同一个词累计两次答错或选「不认识」后，可以在这里查看原句、安排回测。')
+    return
+  }
+  body.innerHTML=`<p class="in-guide">这些词至少答错过两次。展开看原句，再选个时间回测。</p>
+    <div class="in-list">${rows.map(({entry,count,last},i)=>`<article data-row="${i}" aria-labelledby="in-term-${i}">
+      <div class="in-word"><div><b id="in-term-${i}" lang="en">${text(entry.word)}</b><small>错 ${count} 次 · 最近一次 ${text(last)}</small></div>
+        <button type="button" class="btn" data-retest hidden>开始回测</button></div>
+      <p role="status"></p>
+      <details>
+        <summary>查看原句与释义</summary>
+        <p>${text(entry.zh)}</p>
+        ${entry.example?`<blockquote lang="en">${text(entry.example)}</blockquote>${entry.cn?`<p>${text(entry.cn)}</p>`:''}`:'<p>这条词卡没有原句。</p>'}
+      </details>
+      <div class="in-delays" role="group" aria-label="安排回测">
+        <button type="button" class="chip" data-minutes="10">10 分钟后测</button>
+        <button type="button" class="chip" data-minutes="1440">明天此时测</button>
+      </div></article>`).join('')}</div>`
+  const cards=[...body.querySelectorAll('article')]
+  let timer
+  function refresh() {
+    clearTimeout(timer)
+    const now=Date.now()
+    let next=Infinity
+    rows.forEach(({at},i)=>{
+      if(!at) return
+      const card=cards[i], ready=at<=now
+      card.querySelector('[data-retest]').hidden=!ready
+      card.querySelector('[role="status"]').textContent=ready?'回测已到期':dueLabel(at)+' 回测'
+      if(!ready) next=Math.min(next,at)
+    })
+    if(Number.isFinite(next)) timer=setTimeout(refresh,Math.min(2147483647,next-now))
+  }
+  refresh()
+  dialog.addEventListener('close',()=>clearTimeout(timer))
+  body.onclick=async event=>{
+    const button=event.target.closest('button')
+    if(!button) return
+    const card=button.closest('article')
+    const row=rows[Number(card.dataset.row)]
+    if(button.hasAttribute('data-retest')){
+      if(row.at && row.at<=Date.now()) start('read',[row.entry])
+      return
+    }
+    const now=new Date()
+    let minutes=Number(button.dataset.minutes)
+    if(minutes===1440){
+      // Keep tomorrow's local clock time even when daylight saving changes.
+      const next=new Date(now)
+      next.setDate(next.getDate()+1)
+      minutes=Math.round((next-now)/60000)
+    }
+    const controls=card.querySelectorAll('button')
+    const restoreFocus=document.activeElement===button
+    for(const control of controls) control.disabled=true
+    try {
+      const saved=await delay(row.entry,minutes)
+      if(saved===false) throw Error()
+      row.at=now.getTime()+minutes*60000
+      if(dialog.open) refresh()
+    } catch {
+      card.querySelector('[role="status"]').textContent='回测安排未能保存，请重试。'
+    } finally {
+      for(const control of controls) control.disabled=false
+      if(dialog.open && restoreFocus && document.activeElement===document.body) button.focus({preventScroll:true})
+    }
+  }
+}
+
+function openInsights(tab,s,deck,today,callbacks={}) {
+  if(!Object.hasOwn(titles,tab)||document.querySelector('dialog.insights[open]')) return
+  const stats=insightStats(s,deck,today)
+  const dialog=document.createElement('dialog')
+  dialog.className='insights'
+  dialog.setAttribute('aria-labelledby','in-title')
+  dialog.innerHTML=`<header class="row"><h2 id="in-title">${titles[tab]}</h2>
+    <button type="button" class="tool" aria-label="关闭${titles[tab]}" autofocus>${icon('close')}</button>
+    </header><div class="in-body" tabindex="0"></div>`
+  dialog.querySelector('.tool').onclick=()=>dialog.close()
+  dialog.onclose=()=>dialog.remove()
+  function start(kind,selected) {
+    if(!dialog.open) return
+    dialog.close()
+    callbacks.practice(kind,selected)
+  }
+  if(tab==='weekly') dialog.querySelector('.in-body').innerHTML=weekly(stats)
+  if(tab==='mistakes') choose(dialog,stats,start)
+  if(tab==='repeated') repeated(dialog,stats.repeated,start,callbacks.delay)
+  document.body.append(dialog)
+  dialog.showModal()
+  return dialog
+}
+
+return {insightStats,insightSelection,openInsights}})();
 const {stopSound,speak}=(()=>{
 
 
@@ -5312,6 +6041,8 @@ return {coachProvider,settings,renderCoach}})();
 
 
 
+
+
 const $=sel=>document.querySelector(sel), main=$('#main'), top=$('#top'), pop=$('#popup')
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
 const button=(act,label,cls='btn')=>`<button class="${cls}" data-do="${act}">${label}</button>`
@@ -5320,42 +6051,116 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(M
 const progress=(a,b)=>`<div class="track" role="progressbar" aria-label="进度" aria-valuenow="${Math.min(a,b)}" aria-valuemax="${b}"><div style="width:${Math.min(100,a*100/(b||1))}%"></div></div>`
 let timer
 function toast(msg){$('#toast').textContent=msg;$('#toast').classList.add('show');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('show'),3200)}
-const key='ain.study.1'
-let s=initial()
-try{const data=localStorage.getItem(key);if(data)s=restore(JSON.parse(data))}catch{toast('学习数据读取失败，请在词库中恢复备份')}
-const persist=()=>{try{localStorage.setItem(key,JSON.stringify(s));return true}catch{toast('浏览器空间不足，请导出学习备份');return false}}
+const key=studyKey
+let s=initial(),baseline=null,dirty=false,damaged=false,proposal=null
 let view='home',dispose,session,game,localMaterials=[],installPrompt
+const warning=document.createElement('div')
+warning.id='saveWarning'
+warning.setAttribute('role','alert')
+top.after(warning)
+function warnStorage(){
+  warning.innerHTML=damaged?'读取失败，已保护原始存档。可到词库恢复备份。'+button('raw','下载原始存档','chip')+button('export','导出当前进度','chip'):
+    '进度只保留在本页，暂时不要刷新。请先导出备份，再清理空间或重试。'+button('export','导出备份','chip')+button('retry-save','重试保存','chip')
+}
+function adopt(raw){
+  const obj=raw===null?null:JSON.parse(raw)
+  s=raw===null?initial():restore(obj)
+  keepProgress(obj?.version===1)
+  baseline=raw
+  damaged=dirty=false
+  warning.textContent=''
+}
+function loadStudy(){
+  try{
+    baseline=localStorage.getItem(key)
+    try{adopt(baseline)}catch{damaged=true;warnStorage()}
+  }catch{dirty=true;warnStorage()}
+}
+function fresh(requireRead=false){
+  try{
+    const raw=localStorage.getItem(key)
+    if(raw===baseline)return true
+    if(dirty){
+      toast('另一页已有更新。请先导出本页备份，避免覆盖。')
+      return false
+    }
+    adopt(raw)
+    stopTimer()
+    proposal=null
+    go()
+    toast('进度已从另一页同步，重复操作未计入。请继续上次。')
+    return false
+  }catch{dirty=true;warnStorage();return !requireRead}
+}
+function persist(){
+  if(damaged){dirty=true;warnStorage();return false}
+  if(!fresh(true))return false
+  try{
+    const raw=JSON.stringify(s)
+    if(raw!==baseline)localStorage.setItem(key,raw)
+    baseline=raw;dirty=false;warning.textContent=''
+    return true
+  }catch{
+    dirty=true;warnStorage()
+    return false
+  }
+}
+// Re-read while holding the same origin lock across tabs. The DOM event
+// belongs to the displayed question, even when a previous key is still queued.
+function submitOnce(fn){
+  const task=session||game
+  if(!task||task.busy)return
+  const index=task.i
+  task.busy=true
+  const run=()=>{
+    try{
+      if(task===(session||game)&&task.i===index&&fresh())fn()
+    }finally{task.busy=false}
+  }
+  if(navigator.locks?.request)return navigator.locks.request(key,run).catch(()=>{task.busy=false;toast('本次未能保存，请重试')})
+  run()
+}
+window.addEventListener('storage',e=>{
+  if(e.key!==key&&e.key!==null)return
+  if(!dirty&&['home','map','library','errors','games'].includes(view)&&!document.querySelector('dialog[open]'))fresh()
+})
+window.addEventListener('beforeunload',e=>{if(dirty||session?.busy||game?.busy){e.preventDefault();e.returnValue=''}})
+
+
 const units=[]
 for(const w of words)(units[w.stage]??=[]).push(w)
 const unitIndex=new Map(words.map(w=>[id(w),w.stage]))
 const topics=units.map(a=>a[0].topic)
 let mapPage=0
 const deck=()=>[...new Map([...s.books.flatMap(b=>b.words),...words].map(w=>[id(w),w])).values()]
-const due=()=>reviewQueue(s.cards,deck())
+function due(){
+  const skip=heldBack(s,day()),all=deck()
+  const delayed=all.filter(w=>s.retests[id(w)]<=Date.now())
+  return unique([...delayed,...reviewQueue(s.cards,all).filter(w=>!skip.has(id(w)))])
+}
 const errors=()=>deck().filter(w=>s.errors[id(w)]).sort((a,b)=>s.errors[id(b)]-s.errors[id(a)])
 const passed=w=>!!s.cards[id(w)]?.mastered
 const complete=a=>a.every(passed)
 const originalBadges=['山林守望者','旅程规划师','街区探索家','校园向导','趋势观察员','营养研究员','职业领航员','实验室先锋','城市设计师','教育倡导者']
 const badgeTitles=['林间向导','登峰者','秋野旅人','古堡守卫','远航者','自然学家','小镇访客','观星者','城市漫游者','读书家']
 const badges=units.map((a,i)=>originalBadges[i]||badgeTitles[i%10]+' · '+Math.floor(i/10))
-function keepProgress(legacy=false){
+function keepProgress(legacy=false,state=s){
   if(legacy)for(let n=0;n<10;n++){
-    if(!words.slice(8*n,8*n+8).every(passed))break
-    s.unlocked=Math.max(s.unlocked,n+1)
+    if(!words.slice(8*n,8*n+8).every(w=>state.cards[id(w)]?.mastered))break
+    state.unlocked=Math.max(state.unlocked,n+1)
   }
-  s.unlocked=Math.min(units.length-1,s.unlocked)
+  state.unlocked=Math.min(units.length-1,state.unlocked)
 }
-try{keepProgress(JSON.parse(localStorage.getItem(key)||'null')?.version===1)}catch{keepProgress()}
-function record(w,rating){
+loadStudy()
+function record(w,rating,mode='read'){
   const unit=unitIndex.get(id(w))??-1
   const first=unit>=0&&!complete(units[unit])
-  learn(s,w,rating)
+  learn(s,w,rating,mode)
   if(first&&complete(units[unit])){
     s.xp+=30
     if(unit===s.unlocked)s.unlocked=Math.min(units.length-1,unit+1)
     toast('获得「'+badges[unit]+'」徽章 · +30 XP')
   }
-  persist()
 }
 const level=()=>{
   const first=units.findIndex(a=>!complete(a))
@@ -5384,7 +6189,11 @@ const ctx=()=>({toast,speak:(...args)=>speak(...args).catch(()=>toast('此设备
 window.addEventListener('coachchange',header)
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e})
 function go(next='home'){
-  dispose?.();dispose=null;stopSound();pop.close()
+  if(personalUrl){URL.revokeObjectURL(personalUrl);personalUrl=null}
+  if(next!=='home'&&view==='home')trail()
+  if(next==='home'&&window.history.state?.training)window.history.replaceState(null,'')
+  pauseClock()
+  dispose?.();dispose=null;stopSound();pop.close();pop.replaceChildren()
   if(next==='map'&&view!=='map')mapPage=Math.floor(current()/10)
   view=next;session=game=null;header();window.scrollTo(0,0)
   if(modes.includes(view)){
@@ -5392,33 +6201,59 @@ function go(next='home'){
     dispose=renderCoach($('#coach'),view,ctx())
   }else main.innerHTML=({home,map,games:practice,library,errors:mistakes}[view]||home)()
 }
+function trail(){
+  try{
+    if(!window.history.state?.training)window.history.pushState({training:true},'')
+  }catch{}
+}
 function home(){
+  displayDay=day()
   const n=current(),a=units[n],count=today().list.length
   const monday=(new Date().getDay()+6)%7
-  const newCount=level()<0?0:a.filter(w=>!s.cards[id(w)]).length
+  const newCount=dailyTarget(s,deck(),day())
   const err=errors().length
-  return planCard(s,deck(),day())+`<div class="dashboard"><div class="leftcol">
+  const reviews=due().length
+  const delayed=Object.values(s.retests).filter(t=>t<=Date.now()).length
+  const titles={main:'闯关',cards:'词卡',practice:'练习',short:'10 分钟'}
+  const slot=s.lastRun,r=s.runs[slot]
+  const hint=r?titles[slot]+' · '+(r.i+1)+' / '+r.ids.length+(slot==='practice'?' 题':' · '+r.ids[r.i]):''
+  const overdue=reviewQueue(s.cards,deck()).some(w=>s.cards[id(w)].due<day())
+  const other=Object.keys(s.runs).filter(k=>k!==slot&&k!=='short')
+  const regular=r?button('start','按今日计划学'+icon('next',13),'textbtn'):''
+  return `<div class="homeFlow"><div class="dashboard dailyLead"><div class="leftcol">
     <section class="hero"><div class="heroBody">
     <div class="tag">${icon('flag',15)} 第 ${String(n+1).padStart(2,'0')} 关 <span>·</span> ${esc(a[0].skill)}</div>
     <h1>${esc(a[0].topic)}</h1>
-    <div class="numbers">待学新词 <b>${newCount}</b><i></i> 到期复习 <b>${due().length}</b></div>
-    ${button('start',(level()<0&&!due().length?'巩固词汇':count?'继续闯关':'开始闯关')+icon('right',20),'btn cta')}
+    <div class="numbers">复习 <b>${reviews}</b><i></i> 新词 <b>${newCount}</b><i></i> 错词 <b>${err}</b></div>
+    <div class="studyPaths">${r?button('resume','继续上次'+icon('right',19),'btn cta'):button('start',(level()<0&&!reviews?'巩固词汇':'开始闯关')+icon('right',19),'btn cta')}
+      ${button('short',icon('timer',17)+(s.runs.short?'继续 10 分钟':'今天只学 10 分钟'),'shortcut')}</div>
+    ${r?`<div class="lastPlace" title="${esc(hint)}">${esc(hint)}</div>`:''}
     </div></section>
+    ${r||overdue||s.spread||delayed?`<div class="routeLinks">${regular}
+      ${other.map(k=>button('resume:'+k,'续学'+titles[k],'textbtn')).join('')}
+      ${overdue||s.spread?button('spread',s.spread?'调整分摊 · 暂缓 '+heldBack(s,day()).size+' 词':'分摊积压','textbtn'):''}
+      ${delayed?button('repeated','到期回测 '+delayed+' 词','textbtn'):''}</div>`:''}
+    </div>
+    <aside>    <section class="box target"><div class="row"><h2>今日目标</h2>${tool('goal','edit','修改每日目标')}</div>
+    <div class="daily"><strong>${count}</strong> / ${s.goal} 词 <span class="reward">+20 XP</span></div>
+    ${progress(count,s.goal)}<p class="hint">${today().done?(left()?'今日已打卡 · 新目标还差 '+left()+' 词':'今日已打卡，明天继续！'):'再掌握 '+left()+' 个词，完成今天的打卡'}</p>
+    <div class="streak">${flame}<div><b>连续打卡 <strong>${streak(s)}</strong> 天</b><small>累计 ${s.xp} XP</small></div></div>
+    <div class="week">${Array.from('一二三四五六日',(t,i)=>`<div class="${i===monday?'now':''}">${t}<i class="${s.daily[day(i-monday)]?.done?'hit':''}">${s.daily[day(i-monday)]?.done?icon('check',14):new Date(day(i-monday)+'T12:00:00').getDate()}</i></div>`).join('')}</div>
+    ${button('weekly','查看学习周报'+icon('next',13),'textbtn seeWeek')}</section>
+</aside></div>
+    ${planCard(s,deck(),day(),reviews)}
+    <div class="dashboard"><div class="leftcol">
     <section class="box route"><div class="row"><h2>闯关地图</h2>${button('map','全部 '+units.length+' 关'+icon('next',14),'textbtn')}</div>
     <div class="islands">${units.slice(Math.min(n,units.length-4),Math.min(n,units.length-4)+4).map((u,i)=>node(u,i+Math.min(n,units.length-4))).join('')}</div></section>
     ${gameList()}</div>
     <aside>
-    <section class="box target"><div class="row"><h2>今日目标</h2>${tool('goal','edit','修改每日目标')}</div>
-    <div class="daily"><strong>${count}</strong> / ${s.goal} 词 <span class="reward">+20 XP</span></div>
-    ${progress(count,s.goal)}<p class="hint">${today().done?(left()?'今日已打卡 · 新目标还差 '+left()+' 词':'今日已打卡，明天继续！'):'再掌握 '+left()+' 个词，完成今天的打卡'}</p>
-    <div class="streak">${flame}<div><b>连续打卡 <strong>${streak(s)}</strong> 天</b><small>累计 ${s.xp} XP</small></div></div>
-    <div class="week">${Array.from('一二三四五六日',(t,i)=>`<div class="${i===monday?'now':''}">${t}<i class="${s.daily[day(i-monday)]?.done?'hit':''}">${s.daily[day(i-monday)]?.done?icon('check',14):new Date(day(i-monday)+'T12:00:00').getDate()}</i></div>`).join('')}</div></section>
     <section class="box quick"><h2>巩固复习</h2>
     ${quick('review','repeat','到期复习',due().length+' 词','violet')}
-    ${quick('errors','note','错题本',err+' 词','peach')}</section>
+    ${quick('errors','note','错题本',err+' 词','peach')}
+    ${quick('daily-errors','edit','今日错词练习',(s.wrongDays[day()]?.length||0)+' 词','mint')}</section>
     <section class="box quick"><div class="row"><h2>AI 陪练</h2><small>${esc(coachProvider()||'本地体验')}</small></div>
     ${modes.map((m,i)=>quick(m,['mic','edit','spark'][i],modesCN[i], '', ['mint','sky','violet'][i])).join('')}</section>
-    </aside></div>`
+    </aside></div></div>`
 }
 function quick(act,i,t,num,color){
   return button(act,`<i class="tile ${color}">${icon(i,19)}</i>${t}<small>${num}</small>${icon('next',15)}`,'quickbtn')
@@ -5446,7 +6281,7 @@ function gameList(){
   return `<section class="box games"><div class="row"><h2>专项练习</h2>${view==='home'?button('games','练习场'+icon('next',14),'textbtn'):''}</div><div class="gamegrid">${games.map(([g,i,t,d],j)=>button('play:'+g,`<i class="tile ${['sky','peach','violet','mint'][j]}">${icon(i,23)}</i><b>${t}</b><small>${d}</small>`,'gamebtn')).join('')}</div></section>`
 }
 function practice(){
-  return pageTitle('QUICK PRACTICE','练习场','优先复习错词，再从已解锁关卡和导入词书抽题。')+gameList()+`<div class="box practiceMore">${quick('errors','note','错题回炉',errors().length+' 词','peach')}${quick('generate','spark','用今日错词出题','','violet')}</div>`
+  return pageTitle('QUICK PRACTICE','练习场','优先复习错词，再从已解锁关卡和导入词书抽题。')+gameList()+`<div class="box practiceMore">${quick('daily-errors','edit','今日错词练习',(s.wrongDays[day()]?.length||0)+' 词','mint')}${quick('errors','note','错题回炉',errors().length+' 词','peach')}${quick('generate','spark','用今日错词出题','','violet')}</div>`
 }
 function popup(title,body){
   pop.innerHTML=`<div class="row"><h2>${esc(title)}</h2>${tool('close','close','关闭')}</div>${body}`
@@ -5454,13 +6289,13 @@ function popup(title,body){
 }
 function mistakes(){
   const bad=errors()
-  return pageTitle('TRY AGAIN','错题本','答错的词会自动加入下一轮练习，掌握后移出。')+`<div class="box">${bad.length?button('retry','复习 '+bad.length+' 个错词 '+icon('right')):'暂时没有错题，去练习场试一试吧。'}${bad.map(w=>`<div class="wordrow"><b>${esc(w.word)}</b> ${esc(w.zh)}<small>错 ${s.errors[id(w)]} 次</small></div>`).join('')}</div>`
+  return pageTitle('TRY AGAIN','错题本','答错的词会自动加入下一轮练习，掌握后移出。')+`<div class="box"><div class="actions mistakeLinks">${button('daily-errors','今日错词练习')}${button('repeated','反复错词与回测','btn light')}${button('weekly','学习周报','textbtn')}</div>${bad.length?button('retry','复习 '+bad.length+' 个错词 '+icon('right')):'暂时没有错题，去练习场试一试吧。'}${bad.map(w=>`<div class="wordrow"><b>${esc(w.word)}</b> ${esc(w.zh)}<small>错 ${s.errors[id(w)]} 次</small></div>`).join('')}</div>`
 }
 
-const writingKeys=['draft1','draft2','prompt1','prompt2']
+
 function library(){
   const books=s.books
-  return pageTitle('MY LIBRARY','我的词库','词书和进度存放在当前浏览器，换设备前记得导出备份。')+
+  return pageTitle('MY LIBRARY','我的词库','离线文件和网站的进度不会自动互通。换设备、移动文件或清理浏览器前，请导出备份。')+
   `<div class="lib"><section class="box"><div class="row"><h2>词书 · ${deck().length} 词</h2>${button('upload','导入词书')}</div>
     <input type="file" id="upload" accept=".csv,.txt,.json" hidden>
     <p class="hint">CSV、TXT 或 JSON · ${button('format','查看格式','textbtn')}</p>
@@ -5468,22 +6303,108 @@ function library(){
     ${quick('saved','link','关联词复习',s.bookmarks.length+' 词','violet')}
     <input type="search" id="searchWord" placeholder="查单词、释义或同义替换" aria-label="查词" maxlength="75"><div id="matches"></div>
     ${books.map((b,i)=>quick('book:'+i,'book',esc(b.name),b.words.length+' 词','sky')).join('')}
-    <h3>课件与材料</h3>
+    <h3>本地真题与材料</h3>
+    <p class="hint">从本机选取自己的 PDF、图片、音频或文本。材料只在本页打开，不上传、不随备份导出。</p>
+    <input type="file" id="personal" hidden accept=".pdf,.txt,.jpg,.jpeg,.webp,.png,.mp3,.wav,.m4a,.ogg">
+    ${button('personal','选择本地材料','chip')}<div id="localFile"></div>
     ${localMaterials.length?localMaterials.map((m,i)=>m.book?quick('material:'+i,'book',esc(m.name),'导入','peach'):`<a class="quickbtn" href="materials/${encodeURIComponent(m.name)}" download>${icon('note')}${esc(m.name)}<small>下载课件</small></a>`).join(''):'<p class="hint">将词书或课件放入 materials/ 后，重启服务或重新构建即可在这里看到。</p>'}
     </section>
-    <section class="box"><h2>学习备份</h2><p class="hint">包括词书、复习计划、错词、打卡记录和作文草稿。备份不含 API Key。</p>
-    <div class="actions">${button('export','导出备份')}${button('restore','恢复备份','btn light')}</div>
+    <section class="box"><h2>学习备份</h2><p class="hint">v3 · 学习计划、词书、续学位置、作答历史、错题、收藏、回测和作文草稿。备份不含 API Key。</p>
+    <div class="actions">${button('export','导出备份')}${button('restore','恢复备份','btn light')}${undoAvailable()?button('undo','撤销最近一次导入','textbtn'):''}</div>
     <input id="restore" type="file" accept=".json" hidden><h3>安装到设备</h3><p class="hint">在 HTTPS 或本机服务打开，用浏览器菜单「添加到主屏幕」。首次加载完成后可离线复习。</p>
     ${installPrompt?button('install','安装 Ain IELTS'):''}</section></div>`
+}
+function writing(){
+  try{return currentWriting(localStorage)}catch{return {}}
+}
+function download(raw,name='Ain-IELTS'){
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}))
+  a.download=name+'-'+day()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+function exportStudy(){
+  if(!dirty&&!damaged&&!fresh())return
+  download(JSON.stringify({...s,writing:writing(),exportedAt:new Date().toISOString()}))
+}
+function undoAvailable(){
+  try{return localStorage.getItem(undoKey)!==null}catch{return false}
+}
+function preview(incoming,label,undo=false,note=''){
+  const current={...s,writing:currentWriting(localStorage)}
+  const stats=previewChanges(current,incoming)
+  proposal={incoming,current,undo}
+  const {added,conflicts,removed,overwritten}=stats
+  popup(label,`<div class="changes">
+    <div><b>新增 ${added}</b><b>冲突 ${conflicts}</b><b>覆盖 ${overwritten}</b></div>
+    <p>${esc(note)}${incoming.books.length} 本词书 · ${Object.keys(incoming.cards).length} 个已学词 · ${incoming.history.length} 次作答</p>
+    <p>${incoming.plan?'目标 '+incoming.plan.score.toFixed(1)+' 分 · 考试 '+esc(incoming.plan.examDate):'未设备考计划'} · 每日 ${incoming.goal} 词</p>
+    <p class="hint">按词卡、整本词书、逐次作答、日记录、草稿及设置项计数。相同项跳过。覆盖数含 ${conflicts} 个冲突和 ${removed} 个仅当前存档有的项目。</p>
+    <p>${undo?'撤销将回到导入前。之后的进度会被替换，请先导出。':'确认后才写入，最近一次导入可以撤销。'}${damaged?'原档无法读取，请先下载原始存档，损坏数据无法撤销。':''}</p>
+    <p class="import-fail" role="alert"></p>
+    <div class="actions">${button('close','取消','btn light')}${button('confirm-import',undo?'确认撤销':'确认导入')}</div>
+  </div>`)
+}
+function showBackup(raw,undo=false){
+  const obj=JSON.parse(raw)
+  const incoming=restore(obj)
+  if(obj.version===1)keepProgress(true,incoming)
+  const ids=new Set([...words,...incoming.books.flatMap(b=>b.words)].map(id))
+  for(const r of Object.values(incoming.runs)){
+    if(r.ids.some(k=>!ids.has(k)))throw Error('备份缺少本轮使用的词，请检查词书')
+  }
+  const draft=importWriting(obj.writing,currentWriting(localStorage))
+  const label=undo?'撤销最近一次导入':'恢复备份 · v'+obj.version
+  preview({...incoming,writing:draft},label,undo,obj.version<3?'旧版迁移，保留原复习日期。':'')
+}
+function applyImport(){
+  if(!proposal||!fresh(true))return
+  const {current,incoming,undo}=proposal
+  try{
+    if(JSON.stringify(current.writing)!==JSON.stringify(currentWriting(localStorage)))throw Error('作文草稿已更新，请重新预览')
+    restore(incoming)
+    const raw=replaceProgress(localStorage,current,incoming,undo)
+    adopt(raw)
+    proposal=null
+    go('library')
+    toast(undo?'已撤销，进度恢复到导入前':'已导入，可在学习备份中撤销')
+  }catch(err){
+    $('.import-fail').textContent=err.message.includes('作文')?err.message:'写入失败，原档已保留。请检查存储空间或先导出备份。'
+  }
 }
 function importText(text,name){
   const data=parseBook(text,name)
   const existing=new Set(deck().map(id)), fresh=data.filter(w=>!existing.has(id(w)))
   if(!fresh.length)return toast('词库中已有这些单词，未重复添加')
-  s.books.push({name:name.slice(0,120),words:fresh})
-  if(!persist()){s.books.pop();return}
-  go('library');toast('已导入 '+fresh.length+' 个新词，重复 '+(data.length-fresh.length)+' 个')
+  const incoming={...s,books:[...s.books,{name:name.slice(0,120),words:fresh}],writing:currentWriting(localStorage)}
+  preview(incoming,'导入词书',false,`新增 ${fresh.length} 词，已跳过 ${data.length-fresh.length} 个重复词。${name.slice(0,80)} · `)
 }
+
+let personalUrl
+function personalFile(f){
+  if(personalUrl)URL.revokeObjectURL(personalUrl)
+  const kind=f.type==='application/pdf'?'pdf':/^image\/(png|jpeg|webp)$/.test(f.type)?'img':f.type.startsWith('audio/')?'audio':f.type==='text/plain'?'txt':null
+  const target=$('#localFile')
+  target.replaceChildren()
+  if(!kind)return toast('支持 PDF、图片、音频和 TXT 文件')
+  const title=document.createElement('h3')
+  title.textContent=f.name
+  target.append(title)
+  const el=document.createElement(({img:'img',audio:'audio',pdf:'a',txt:'pre'})[kind])
+  target.append(el)
+  if(kind==='txt'){
+    if(f.size>3000000)return toast('文本请控制在 3 MB 内')
+    return f.text().then(text=>el.textContent=text).catch(()=>toast('无法读取本地文本'))
+  }
+  personalUrl=URL.createObjectURL(f)
+  if(kind==='pdf'){
+    el.href=personalUrl;el.target='_blank';el.rel='noopener noreferrer'
+    el.textContent='在浏览器打开本地 PDF ↗'
+    return
+  }
+  el.controls=true
+  el.src=personalUrl
+}
+
 async function loadMaterials(){
   try{
     const raw=window.AIN_MATERIALS??await fetch('./materials/index.json').then(r=>r.json())
@@ -5494,39 +6415,160 @@ async function loadMaterials(){
 document.addEventListener('change',async e=>{
   const input=e.target,f=input.files?.[0]
   if(input.id==='chapter'){mapPage=Number(input.value);go('map');return}
+  if(input.id==='personal'&&f){input.value='';return personalFile(f)}
   if(!f||!['upload','restore'].includes(input.id))return
   input.value=''
   try{
     if(f.size>(input.id==='upload'?5000000:16000000))throw Error('文件过大，请拆分后再导入')
     const raw=await f.text()
     if(input.id==='upload')return importText(raw,f.name)
-    const backup=JSON.parse(raw),restored=restore(backup)
-    if(!confirm('恢复将替换当前学习进度、词书和备份中的作文草稿，确定继续？'))return
-    const old=s;s=restored;keepProgress(backup.version===1)
-    if(!persist()){s=old;return}
-    if(backup.writing){
-      for(const name of writingKeys){
-        const value=backup.writing[name]
-        if(typeof value==='string')localStorage.setItem('ain.coach.'+name,value.slice(0,12000))
-      }
-    }
-    go('library');toast('备份已恢复')
+    showBackup(raw)
   }catch(err){toast(err instanceof SyntaxError?'JSON 文件格式有误':err.message)}
 })
 function unique(arr){return [...new Map(arr.map(w=>[id(w),w])).values()]}
-function start(arr,title,unit=-1,reviews=[]){
-  if(!arr.length)return toast('暂时没有需要复习的词')
-  dispose?.();dispose=null;view='study';header()
-  session={arr:unique(arr),title,unit,reviews:new Set(reviews.map(id)),i:0,flip:false,fuzzy:new Set(),xp:s.xp,was:level(),checked:today().done}
+function clockText(ms){
+  const seconds=Math.ceil(ms/1000)
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+}
+let tick,started,displayDay=day()
+function debitTime(){
+  if(!started||session?.slot!=='short')return
+  session.ms=Math.max(0,session.ms-Math.max(0,Date.now()-started))
+  started=Date.now()
+}
+function stopTimer(){
+  clearInterval(tick);started=null
+}
+function pauseClock(){
+  if(!started)return
+  debitTime();stopTimer()
+  if(session?.slot==='short')checkpoint()
+}
+function runTimer(){
+  stopTimer()
+  if(session?.slot!=='short'||document.hidden)return
+  started=Date.now()
+  tick=setInterval(()=>{
+    debitTime()
+    if($('#short-clock'))$('#short-clock').textContent=clockText(session.ms)
+    if(session.ms<=0){
+      stopTimer()
+      checkpoint()
+      go()
+      toast('10 分钟到了，已保留剩下的词。可继续下一段。')
+    }
+  },500)
+}
+function checkpoint(){
+  if(!session)return
+  debitTime()
+  const {slot,arr,i,title,unit,fuzzy,reviews,flip,xp,was,ms}=session
+  saveRun(s,slot,i>=arr.length?null:{ids:arr.map(id),i,title,unit,fuzzy:[...fuzzy],reviews:[...reviews],flip,xp,was,ms})
+  persist()
+}
+function savePractice(){
+  const g=game
+  const {list,i,kind,failed,done,right,answered,selected,typed}=g
+  saveRun(s,'practice',i===list.length?null:{ids:list.map(id),i,kind,failed:[...failed],done:[...done],right,answered,selected,typed})
+  persist()
+}
+function training(next){
+  if(view==='home')trail()
+  dispose?.();dispose=null;stopSound();stopTimer();session=game=null
+  view=next
+  header()
+}
+function resume(slot=s.lastRun){
+  const r=s.runs[slot]
+  if(!r)return toast('还没有未完成的练习')
+  const lookup=new Map(deck().map(w=>[id(w),w]))
+  const arr=r.ids.map(k=>lookup.get(k))
+  if(arr.some(w=>!w))return toast('词书不完整，请先恢复学习备份')
+  if(slot==='practice'){
+    training('game')
+    game={...r,matching:['syn','pair'].includes(r.kind),list:arr,chosen:null,failed:new Set(r.failed),done:new Set(r.done),options:deck()}
+    if(slot!==s.lastRun)savePractice()
+    return round()
+  }
+  training('study')
+  session={...r,arr,slot,reviews:new Set(r.reviews),fuzzy:new Set(r.fuzzy),checked:today().done,ms:r.ms||600000}
+  if(slot!==s.lastRun)checkpoint()
+  runTimer()
   card()
 }
-function startUnit(i,auto=false){
-  if(!accessible(i))return toast('先掌握上一关的全部单词来解锁')
-  const u=units[i],a=complete(u)?u:u.filter(w=>!passed(w))
-  const reviews=auto?unique([...due(),...errors()]):[]
-  const list=auto?[...reviews,...(level()<0&&reviews.length?[]:a)]:a
-  start(list,'第 '+(i+1)+' 关 · '+u[0].topic,i,auto?reviews:[])
+function start(arr,title,unit=-1,reviews=[],slot=unit>=0?'main':'cards'){
+  if(!arr.length)return toast('暂时没有需要复习的词')
+  training('study')
+  session={arr:unique(arr),slot,title,unit,reviews:new Set(reviews.map(id)),i:0,flip:false,fuzzy:new Set(),xp:s.xp,was:level(),checked:today().done,ms:600000}
+  checkpoint()
+  runTimer()
+  card()
 }
+function startUnit(i,auto=false,short=false){
+  if(!accessible(i))return toast('先掌握上一关的全部单词来解锁')
+  const u=units[i],skip=heldBack(s,day())
+  const a=complete(u)?u:u.filter(w=>!passed(w))
+  const reviews=auto?unique([...due(),...errors().filter(w=>!skip.has(id(w)))]):[]
+  let fresh=a
+  if(auto){
+    const limit=dailyTarget(s,deck(),day())
+    const newWords=a.filter(w=>!s.cards[id(w)])
+    const old=a.filter(w=>s.cards[id(w)]&&!skip.has(id(w))&&!passed(w))
+    fresh=level()<0?(reviews.length?[]:u):[...old,...newWords.slice(0,limit)]
+    if(!fresh.length&&!reviews.length){
+      if(skip.size)return toast('已完成今天的分摊任务，可在分摊设置中调整')
+      if(short)return start(shuffle(deck().filter(passed)).slice(0,20),'10 分钟巩固',-1,[],'short')
+      return popup('今天的计划已完成',`<p class="hint">可以休息了，也可以自行加练本关。新词会计入今天的记录。</p>${button('extra:'+i,'加练本关')}`)
+    }
+  }
+  const list=unique([...reviews,...fresh])
+  start(short?list.slice(0,20):list,short?'10 分钟学习':'第 '+(i+1)+' 关 · '+u[0].topic,i,reviews,short?'short':'main')
+}
+function openSpread(){
+  const past=reviewQueue(s.cards,deck()).filter(w=>s.cards[id(w)].due<day())
+  if(!past.length&&!s.spread)return toast('没有积压的复习词')
+  popup('分摊积压',`<p class="hint">只分配过期未复习的 ${past.length} 个词。当天新增的到期词照常复习，原来的记忆间隔和日期不变。</p>
+    <div class="actions">${[2,3,5,7].map(n=>button('days:'+n,n+' 天','chip')).join('')}</div>
+    <div id="spreadRows"></div>
+    <div class="actions">${s.spread?button('clear-spread','取消分摊','btn light'):''}${past.length?button('apply-spread','按此分摊'):''}</div>
+    <p class="hint">计划从今天开始，没做完会累计到次日。已保存的练习仍可按原顺序续学。</p>`)
+  renderSpread(s.spread?.days||3)
+}
+function renderSpread(n){
+  const past=reviewQueue(s.cards,deck()).filter(w=>s.cards[id(w)].due<day())
+  const counts=allocations(past.length,n)
+  const rows=$('#spreadRows')
+  rows.dataset.days=n
+  pop.querySelectorAll('[data-do^="days:"]').forEach(x=>x.classList.toggle('on',x.dataset.do==='days:'+n))
+  const old=heldBack(s,day())
+  const todayDue=reviewQueue(s.cards,deck()).filter(w=>s.cards[id(w)].due===day()).length
+  rows.innerHTML=`<table><thead><tr><th>日期</th><th>当前安排</th><th>分摊后</th></tr></thead>
+    <tbody>${counts.map((count,i)=>{
+      const date=day(i)
+      const fixed=i?Object.values(s.cards).filter(c=>c.due===date).length:todayDue
+      const hold=heldBack(s,date)
+      const last=i?heldBack(s,day(i-1)):null
+      const before=past.filter(w=>i?(last.has(id(w))&&!hold.has(id(w))):!old.has(id(w))).length
+      return `<tr><th>${i?date.slice(5):'今天'}</th><td>${fixed+before} 词</td><td>${fixed+count} 词</td></tr>`
+    }).join('')}</tbody></table>`
+}
+function insights(tab){
+  openInsights(tab,s,deck(),day(),{
+    practice:(kind,items)=>play(kind==='listen'?'dictate':kind,items),
+    delay:(w,minutes)=>{
+      if(!fresh(true))return false
+      const t=new Date()
+      if(minutes===1440)t.setDate(t.getDate()+1)
+      else t.setMinutes(t.getMinutes()+minutes)
+      const target=s,backup={...s.retests}
+      s.retests[id(w)]=t.getTime()
+      if(!persist()){target.retests=backup;return false}
+      toast('已安排延迟回测')
+      return true
+    }
+  })
+}
+
 function synonyms(w){
   if(!w.syn?.length)return ''
   const skill={Reading:'阅读替换',Writing:'写作升级',Speaking:'口语表达',Listening:'听力辨义'}[w.skill]||'语境替换'
@@ -5547,22 +6589,23 @@ function saveRelated(w,j){
   const term=w.syn[j].trim(),k=term.toLowerCase()
   if(!safeWord(k))return
   const had=s.bookmarks.includes(k)
-  const before=JSON.stringify(s)
+  const prior=s,before=JSON.stringify(s)
   if(had)s.bookmarks=s.bookmarks.filter(a=>a!==k)
   else {
     if(!deck().some(v=>id(v)===k)){
-      let book=s.books.find(b=>b.name==='关联表达')
+      let book=s.books.find(b=>b.name==='关联表达'&&b.words.length<5000)
       if(!book){book={name:'关联表达',words:[]};s.books.push(book)}
       book.words.push(...parseBook(JSON.stringify([{word:term,zh:w.zh,skill:w.skill||'Reading',syn:[w.word],topic:'关联表达',hook:'通过 '+w.word+' 记忆这一表达。'}]),'related.json'))
     }
     s.bookmarks.push(k)
   }
   pop.close()
-  if(!persist()){s=JSON.parse(before);return}
+  if(!persist()){if(s===prior)s=JSON.parse(before);return}
   toast(had?'已移出关联词复习':'已加入词库 · 关联词复习')
 }
 let results=[]
 document.addEventListener('input',e=>{
+  if(game&&!game.answered&&e.target.matches('#spelling input')){game.typed=e.target.value;savePractice();return}
   if(e.target.id!=='searchWord')return
   const q=e.target.value.trim().toLowerCase()
   if(!q){$('#matches').innerHTML='';return}
@@ -5572,6 +6615,7 @@ document.addEventListener('input',e=>{
 })
 const mask=w=>w.example?.replace(new RegExp('\\b'+w.word+'\\b','gi'),'______')
 function card(){
+  if(!session)return
   stopSound()
   const {arr,title,i,flip}=session,w=arr[i]
   const review=session.reviews?.has(id(w))
@@ -5580,7 +6624,8 @@ function card(){
   const link=encodeURIComponent(w.word.toLowerCase().replaceAll(' ','-'))
   const info=(label,value)=>value?`<div><small>${label}</small>${esc(value)}</div>`:''
   main.innerHTML=`<div class="study">
-   <div class="row">${tool('home','close','退出本轮')}<b>${esc(reading)}</b><span>${i+1} / ${arr.length}</span></div>${progress(i+1,arr.length)}
+   <div class="row">${tool('home','back','暂停并退出')}<b>${esc(reading)}</b><span>${i+1} / ${arr.length}</span></div>${progress(i+1,arr.length)}
+   ${session.slot==='short'?`<div class="shortRow">${icon('timer',17)}<b id="short-clock">${clockText(session.ms)}</b><small>剩余时间</small>${button('home','提前结束，保留进度','textbtn')}</div>`:''}
    <article class="box flash">
    <div class="tag">${esc(w.skill||'我的词书')} · ${esc(w.topic||title)}</div>
    <h1 lang="en">${esc(w.word)}</h1>
@@ -5599,11 +6644,15 @@ function card(){
 function rate(n){
   if(!session?.flip)return
   const t=session,w=t.arr[t.i]
+  t.checked=today().done
   record(w,n)
   requeue(t,w,n)
   if(!t.checked&&today().done){t.checked=true;toast('打卡成功 · 额外获得 20 XP')}
   t.flip=false
-  if(++t.i<t.arr.length)return card()
+  t.i++
+  checkpoint()
+  if(t.i<t.arr.length)return card()
+  stopTimer()
   stopSound()
   const unlock=t.was>=0&&level()!==t.was
   const next=level()
@@ -5612,7 +6661,7 @@ function rate(n){
   <p>${unlock?'获得「'+badges[t.was]+'」徽章 · ':''}+${s.xp-t.xp} XP · ${left()?'再学 '+left()+' 词完成今日目标':'今日已打卡'}</p>
   <div class="actions center">${button('home','回到首页','btn light')}${button(next<0?'games':'start',next<0?'专项练习':'继续闯关')}</div></section>`
 }
-function play(kind){
+function play(kind,items){
   const pool=unique([...errors(),...shuffle([...units.slice(0,current()+1).flat(),...s.books.flatMap(b=>b.words)])])
   const arr=pool.filter(w=>kind==='syn'?w.syn?.length:kind==='spell'?w.example&&mask(w)!==w.example:true)
   const matching=kind==='pair'||kind==='syn'
@@ -5620,45 +6669,69 @@ function play(kind){
   if(kind==='listen'&&!window.speechSynthesis?.getVoices().some(v=>/^en[-_]/i.test(v.lang))){
     eligible=arr.filter(w=>words.includes(w))
   }
-  const list=(matching||kind==='listen'?optionsFor(eligible,kind):eligible).slice(0,matching?4:6)
+  const list=items||(matching||kind==='listen'?optionsFor(eligible,kind):eligible).slice(0,matching?4:6)
+  if(!list.length)return toast('没有符合条件的词')
   const right=shuffle(list.map((_,i)=>i))
-  view='game';header()
-  game={kind,list,matching,right,i:0,failed:new Set(),done:new Set(),chosen:null,answered:false,options:arr}
+  training('game')
+  game={kind,list,matching,right,i:0,failed:new Set(),done:new Set(),chosen:null,answered:false,selected:!!items,typed:'',options:arr}
+  savePractice()
   round()
 }
+function playAgain(){
+  const g=game,i=g.i
+  speak(g.list[i].word,s.accent).catch(()=>{
+    if(g===game&&g.i===i&&!g.answered){
+      const msg=$('#noVoice')
+      if(msg)msg.textContent='暂时无法播放，切换到文字拼写也能完成本轮。'
+    }
+  })
+}
 function round(){
+  if(!game)return
   const g=game,{kind,list,i,matching}=g,w=list[i]
   if(i===list.length){
     stopSound()
     main.innerHTML=`<div class="box finish">${island(2,false,true)}<h1>练习完成</h1><p>首次答对 ${list.length-g.failed.size} / ${list.length} · ${g.failed.size?'错词已加入复习':'全部答对'}</p><div class="actions center">${button('games','再练一次','btn light')}${button(g.failed.size?'retry':'home',g.failed.size?'错题回炉':'回到首页')}</div></div>`
     game=null;return
   }
-  const label=games.find(x=>x[0]===kind)[2]
+  const label={dictate:'听写',read:'看懂词义'}[kind]||games.find(x=>x[0]===kind)[2]
+  const listen=kind==='dictate'||kind==='listen'
+  const cue=listen?`${button('again',icon('sound',30)+' 重播','btn playSound')}
+    <div id="noVoice" role="status" class="hint"></div>${button('fallback','改用文字拼写','textbtn')}`:''
   let body=''
   if(matching){
     const col=(xs,side)=>xs.map(k=>`<button class="answer ${g.chosen?.[0]===side&&g.chosen[1]===k?'chosen':''}" data-do="${side}:${k}" ${g.done.has(k)?'disabled':''}>${esc(side==='a'?list[k].word:kind==='syn'?list[k].syn[0]:list[k].zh)}</button>`).join('')
     body=`<p>各选一项，把两列的对应词配成一组。</p><div class="columns"><div>${col(list.map((_,j)=>j),'a')}</div><div>${col(g.right,'b')}</div></div>`
-  }else if(kind==='spell'){
-    body=`<h2>${esc(mask(w))}</h2><p>${esc(w.cn||w.zh)}</p><form id="spelling"><input autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="输入缺失的单词" aria-label="拼写" required maxlength="80"><button class="btn">检查</button></form>`
+  }else if(kind==='spell'||kind==='dictate'){
+    const sentence=mask(w)
+    const cloze=sentence&&sentence!==w.example
+    body=(cue||`<h2>${cloze?esc(sentence):'根据释义写出英文'}</h2><p>${esc(cloze?w.cn||w.zh:w.zh)}</p>`)+
+      `<form id="spelling"><input autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="输入单词" aria-label="拼写" required maxlength="80" value="${esc(g.typed)}"><button class="btn">检查</button></form>`
   }else{
     const choices=shuffle([w,...optionsFor(shuffle(g.options),kind).filter(a=>a.zh.toLowerCase()!==w.zh.toLowerCase()).slice(0,3)])
     g.choices=choices
-    body=`${button('again',icon('sound',30)+' 重播','btn playSound')}<div class="choices">${choices.map((v,j)=>button('option:'+j,esc(v.zh),'answer')).join('')}</div>`
+    body=`${cue||'<h2 lang="en">'+esc(w.word)+'</h2>'}<div class="choices">${choices.map((v,j)=>button('option:'+j,esc(v.zh),'answer')).join('')}</div>`
   }
-  main.innerHTML=`<section class="study"><div class="row">${tool('games','close','结束练习')}<b>${label}</b>${i+1} / ${list.length}</div>${progress(i+1,list.length)}<div class="box quiz">${body}<div id="result" aria-live="polite"></div></div></section>`
-  if(kind==='listen')ctx().speak(w.word,s.accent)
-  if(kind==='spell')$('#spelling input').focus()
+  main.innerHTML=`<section class="study"><div class="row">${tool('games','close','暂停练习')}<b>${g.selected?'错词练习 · ':''}${label}</b>${i+1} / ${list.length}</div>${progress(i+1,list.length)}<div class="box quiz">${body}<div id="result" aria-live="polite"></div></div></section>`
+  if(g.answered)return showAnswer()
+  if(listen)playAgain()
+  $('#spelling input')?.focus()
+}
+function showAnswer(){
+  const g=game,w=g.list[g.i],ok=!g.failed.has(g.i)
+  main.querySelectorAll('.answer,form input,form button,[data-do="fallback"]').forEach(b=>b.disabled=true)
+  $('#result').innerHTML=`<p class="${ok?'good':'oops'}">${ok?'答对了':'已加入错题本'} · ${esc(w.word)} · ${esc(w.zh)}</p>${button('next','下一题 '+icon('right'))}`
+  $('#result button').focus()
 }
 function answer(ok){
   const g=game
   if(g.answered)return
   g.answered=true
   const w=g.list[g.i]
-  record(w,ok?1:3)
+  record(w,ok?1:3,['listen','dictate'].includes(g.kind)?'listen':g.kind==='spell'?'write':'read')
   if(!ok)g.failed.add(g.i)
-  main.querySelectorAll('.answer,form input,form button').forEach(b=>b.disabled=true)
-  $('#result').innerHTML=`<p class="${ok?'good':'oops'}">${ok?'答对了':'已加入错题本'} · ${esc(w.word)} · ${esc(w.zh)}</p>${button('next','下一题 '+icon('right'))}`
-  $('#result button').focus()
+  savePractice()
+  showAnswer()
 }
 function pair(side,k){
   const g=game,a=g.chosen
@@ -5669,6 +6742,7 @@ function pair(side,k){
   if(ok){g.done.add(j);g.i++}
   else{g.failed.add(j);toast('还差一点，再试一次')}
   if(!ok||!g.failed.has(j))record(g.list[j],ok?1:3)
+  savePractice()
   round()
 }
 
@@ -5680,22 +6754,46 @@ document.addEventListener('submit',e=>{
   }
   if(e.target.id!=='spelling')return
   e.preventDefault()
-  answer($('#spelling input').value.trim().toLowerCase()===id(game.list[game.i]))
+  submitOnce(()=>answer($('#spelling input').value.trim().toLowerCase()===id(game.list[game.i])))
 })
 document.addEventListener('click',async e=>{
   const btn=e.target.closest('[data-do]')
   if(!btn)return
+  if(session?.busy||game?.busy)return
   const [act,arg]=btn.dataset.do.split(':'),n=Number(arg)
+  if((session||game)&&!['home','map','library','games','export','raw','close'].includes(act)&&!fresh())return
   if(['home','map','library','errors','games',...modes].includes(act))return go(act)
   const w=session?.arr[session.i]
   switch(act){
+    case 'resume':return resume(arg)
+    case 'short':return s.runs.short?resume('short'):startUnit(current(),true,true)
+    case 'extra':pop.close();return startUnit(n)
+    case 'spread':return openSpread()
+    case 'days':return renderSpread(n)
+    case 'apply-spread':{
+      const days=Number($('#spreadRows').dataset.days)
+      const words=reviewQueue(s.cards,deck()).filter(w=>s.cards[id(w)].due<day()).map(id)
+      s.spread={days,start:day(),words}
+      persist();return go()
+    }
+    case 'clear-spread':s.spread=null;persist();return go()
+    case 'daily-errors':return insights('mistakes')
+    case 'weekly':case 'repeated':return insights(act)
+    case 'personal':return $('#personal').click()
+    case 'retry-save':if(persist())toast('学习进度已保存');return
+    case 'raw':return download(baseline,'Ain-IELTS-recovery')
+    case 'confirm-import':return navigator.locks?.request?navigator.locks.request(key,applyImport):applyImport()
+    case 'undo':try{return showBackup(localStorage.getItem(undoKey),true)}catch{return toast('无法读取撤销记录')}
+    case 'fallback':if(!game?.answered){stopSound();game.kind='spell';savePractice();round()}return
+
     case 'api':return settings(ctx())
     case 'theme':s.theme=s.theme==='dark'?'light':'dark';persist();header();break
     case 'plan':return editPlan(s,deck(),day(),(next,g)=>{
-      const old=JSON.stringify(s)
+      if(!fresh(true))return false
+      const prior=s,old=JSON.stringify(s)
       s.plan=next
       if(g)updateGoal(s,g)
-      if(!persist()){s=JSON.parse(old);return false}
+      if(!persist()){if(s===prior)s=JSON.parse(old);return false}
       go();toast('备考计划已更新')
     })
     case 'mappage':mapPage=n;return go('map')
@@ -5710,27 +6808,27 @@ document.addEventListener('click',async e=>{
       pop.close()
       session.arr.splice(session.i+1,0,next)
       session.arr.splice(session.i+2,0,w)
-      session.i++;session.flip=true
+      session.i++;session.flip=true;checkpoint()
       return card()
     }
-    case 'result':start([results[n]],'词库查询');session.flip=true;return card()
+    case 'result':start([results[n]],'词库查询');if(session){session.flip=true;checkpoint();card()}return
     case 'close':return pop.close()
     case 'start':return startUnit(current(),true)
     case 'unit':return startUnit(n)
     case 'review':return start(due(),'到期复习')
     case 'retry':return start(errors(),'错题回炉')
-    case 'flip':session.flip=!session.flip;return card()
-    case 'rate':return rate(n)
+    case 'flip':session.flip=!session.flip;checkpoint();return card()
+    case 'rate':return submitOnce(()=>rate(n))
     case 'sound':s.accent=arg;persist()
       btn.parentElement.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));btn.classList.add('on')
       return ctx().speak(w.word,arg)
     case 'slow':return ctx().speak(w.word,s.accent,.75)
     case 'sentence':return ctx().speak(w.example,s.accent)
     case 'play':return play(arg)
-    case 'again':return ctx().speak(game.list[game.i].word,s.accent)
-    case 'option':return answer(game.choices[n]===game.list[game.i])
-    case 'a':case 'b':return pair(act,n)
-    case 'next':game.i++;game.answered=false;return round()
+    case 'again':return playAgain()
+    case 'option':return submitOnce(()=>answer(game.choices[n]===game.list[game.i]))
+    case 'a':case 'b':return submitOnce(()=>pair(act,n))
+    case 'next':if(game?.answered){game.i++;game.answered=false;game.typed='';savePractice();round()}return
     case 'upload':case 'restore':return $('#'+act).click()
     case 'book':{
       const b=s.books[n],unlearned=b.words.filter(w=>!passed(w))
@@ -5746,21 +6844,33 @@ document.addEventListener('click',async e=>{
     }
     case 'format':return popup('词书格式',`<h3>CSV</h3><pre>word,zh,example,cn\ncoast,海岸,We walked along the coast.,我们沿着海岸行走。</pre><h3>TXT</h3><pre>coast 海岸\nvoyage 航行</pre><h3>JSON</h3><pre>[{"word":"coast","zh":"海岸"}]</pre><p class="hint">可选字段包括 example、cn、syn、root、hook、coll、topic、skill。已有的单词与无效行会跳过。</p>`)
     case 'install':await installPrompt?.prompt();installPrompt=null;break
-    case 'export':{
-      const a=document.createElement('a')
-      const writing=Object.fromEntries(writingKeys.map(name=>[name,localStorage.getItem('ain.coach.'+name)||'']))
-      a.href=URL.createObjectURL(new Blob([JSON.stringify({...s,writing})],{type:'application/json'}))
-      a.download='Ain-IELTS-'+day()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);break
-    }
+    case 'export':return exportStudy()
   }
 })
 document.addEventListener('keydown',e=>{
-  if(!session||e.repeat||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]')||e.target.matches('input,textarea,select'))return
-  if(e.code==='Space'){e.preventDefault();session.flip=!session.flip;card()}
-  if(/^[1-3]$/.test(e.key)&&session.flip){e.preventDefault();rate(+e.key)}
+  if(!session||session.busy||e.repeat||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]')||e.target.matches('input,textarea,select'))return
+  if(e.code==='Space'){e.preventDefault();if(!fresh())return;session.flip=!session.flip;checkpoint();card()}
+  if(/^[1-3]$/.test(e.key)&&session.flip){e.preventDefault();submitOnce(()=>rate(+e.key))}
 })
-window.addEventListener('pageshow',()=>{if(view==='home')go()})
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='home'&&!pop.open)go()})
+function refreshHome(){
+  if(view==='home'&&!document.querySelector('dialog[open]')&&fresh())go()
+}
+window.addEventListener('pageshow',refreshHome)
+window.addEventListener('pagehide',pauseClock)
+window.addEventListener('popstate',()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());go()})
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return pauseClock()
+  if(session?.slot==='short')runTimer()
+  refreshHome()
+})
+setInterval(()=>{
+  if(document.hidden)return
+  if(displayDay!==day()){
+    displayDay=day()
+    if(session)card()
+    else refreshHome()
+  }else if(view==='home'&&Object.values(s.retests).some(t=>t<=Date.now()&&t>Date.now()-5000))refreshHome()
+},4000)
 go();loadMaterials()
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>toast('离线缓存不可用，仍可在线学习'))
 

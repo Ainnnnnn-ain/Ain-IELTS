@@ -9,12 +9,12 @@ function module(file){
   const body=input.replace(/^import .*$/gm,'').replace(/^export /gm,'')
   return names?`const {${names}}=(()=>{\n${body}\nreturn {${names}}})();`:body
 }
-const script=['words','art','plan','study','audio','coach','app'].map(module).join('\n')
+const script=['words','art','plan','continuity','study','insights','audio','coach','app'].map(module).join('\n')
   .replaceAll('icon.svg',data('icon.svg','image/svg+xml'))
   .replaceAll('voice-us.mp3',data('voice-us.mp3','audio/mpeg'))
   .replaceAll('voice-gb.mp3',data('voice-gb.mp3','audio/mpeg'))
   .replaceAll('</script','<\\/script')
-const css=(text('style.css')+'\n'+text('coach.css')+'\n'+text('plan.css')).replaceAll('valley.svg',data('valley.svg','image/svg+xml'))
+const css=(text('style.css')+'\n'+text('coach.css')+'\n'+text('plan.css')+'\n'+text('insights.css')+'\n'+text('focus.css')).replaceAll('valley.svg',data('valley.svg','image/svg+xml'))
 const html=text('index.html')
   .replace(/<link rel="icon"[\s\S]*?<\/head>/,()=>`<link rel="icon" href="${data('icon.svg','image/svg+xml')}"><style>${css}</style></head>`)
   .replace(/<script type="module".*?<\/script>/,()=>`<script type="module">window.AIN_MATERIALS=[];\n${script}\n</script>`)

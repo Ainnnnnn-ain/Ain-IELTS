@@ -1,4 +1,6 @@
-import {planCard,editPlan} from './plan.js'
+import {allocations,heldBack,saveRun,studyKey,undoKey,previewChanges,replaceProgress,currentWriting,importWriting} from './continuity.js'
+import {openInsights} from './insights.js'
+import {planCard,editPlan,dailyTarget} from './plan.js'
 import {words} from './words.js'
 import {initial,day,streak,id,learn,plan,reviewQueue,requeue,updateGoal,safeWord,optionsFor,parseBook,restore} from './study.js'
 import {icon,flame,island} from './art.js'
@@ -12,42 +14,116 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(M
 const progress=(a,b)=>`<div class="track" role="progressbar" aria-label="进度" aria-valuenow="${Math.min(a,b)}" aria-valuemax="${b}"><div style="width:${Math.min(100,a*100/(b||1))}%"></div></div>`
 let timer
 function toast(msg){$('#toast').textContent=msg;$('#toast').classList.add('show');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('show'),3200)}
-const key='ain.study.1'
-let s=initial()
-try{const data=localStorage.getItem(key);if(data)s=restore(JSON.parse(data))}catch{toast('学习数据读取失败，请在词库中恢复备份')}
-const persist=()=>{try{localStorage.setItem(key,JSON.stringify(s));return true}catch{toast('浏览器空间不足，请导出学习备份');return false}}
+const key=studyKey
+let s=initial(),baseline=null,dirty=false,damaged=false,proposal=null
 let view='home',dispose,session,game,localMaterials=[],installPrompt
+const warning=document.createElement('div')
+warning.id='saveWarning'
+warning.setAttribute('role','alert')
+top.after(warning)
+function warnStorage(){
+  warning.innerHTML=damaged?'读取失败，已保护原始存档。可到词库恢复备份。'+button('raw','下载原始存档','chip')+button('export','导出当前进度','chip'):
+    '进度只保留在本页，暂时不要刷新。请先导出备份，再清理空间或重试。'+button('export','导出备份','chip')+button('retry-save','重试保存','chip')
+}
+function adopt(raw){
+  const obj=raw===null?null:JSON.parse(raw)
+  s=raw===null?initial():restore(obj)
+  keepProgress(obj?.version===1)
+  baseline=raw
+  damaged=dirty=false
+  warning.textContent=''
+}
+function loadStudy(){
+  try{
+    baseline=localStorage.getItem(key)
+    try{adopt(baseline)}catch{damaged=true;warnStorage()}
+  }catch{dirty=true;warnStorage()}
+}
+function fresh(requireRead=false){
+  try{
+    const raw=localStorage.getItem(key)
+    if(raw===baseline)return true
+    if(dirty){
+      toast('另一页已有更新。请先导出本页备份，避免覆盖。')
+      return false
+    }
+    adopt(raw)
+    stopTimer()
+    proposal=null
+    go()
+    toast('进度已从另一页同步，重复操作未计入。请继续上次。')
+    return false
+  }catch{dirty=true;warnStorage();return !requireRead}
+}
+function persist(){
+  if(damaged){dirty=true;warnStorage();return false}
+  if(!fresh(true))return false
+  try{
+    const raw=JSON.stringify(s)
+    if(raw!==baseline)localStorage.setItem(key,raw)
+    baseline=raw;dirty=false;warning.textContent=''
+    return true
+  }catch{
+    dirty=true;warnStorage()
+    return false
+  }
+}
+// Re-read while holding the same origin lock across tabs. The DOM event
+// belongs to the displayed question, even when a previous key is still queued.
+function submitOnce(fn){
+  const task=session||game
+  if(!task||task.busy)return
+  const index=task.i
+  task.busy=true
+  const run=()=>{
+    try{
+      if(task===(session||game)&&task.i===index&&fresh())fn()
+    }finally{task.busy=false}
+  }
+  if(navigator.locks?.request)return navigator.locks.request(key,run).catch(()=>{task.busy=false;toast('本次未能保存，请重试')})
+  run()
+}
+window.addEventListener('storage',e=>{
+  if(e.key!==key&&e.key!==null)return
+  if(!dirty&&['home','map','library','errors','games'].includes(view)&&!document.querySelector('dialog[open]'))fresh()
+})
+window.addEventListener('beforeunload',e=>{if(dirty||session?.busy||game?.busy){e.preventDefault();e.returnValue=''}})
+
+
 const units=[]
 for(const w of words)(units[w.stage]??=[]).push(w)
 const unitIndex=new Map(words.map(w=>[id(w),w.stage]))
 const topics=units.map(a=>a[0].topic)
 let mapPage=0
 const deck=()=>[...new Map([...s.books.flatMap(b=>b.words),...words].map(w=>[id(w),w])).values()]
-const due=()=>reviewQueue(s.cards,deck())
+function due(){
+  const skip=heldBack(s,day()),all=deck()
+  const delayed=all.filter(w=>s.retests[id(w)]<=Date.now())
+  return unique([...delayed,...reviewQueue(s.cards,all).filter(w=>!skip.has(id(w)))])
+}
 const errors=()=>deck().filter(w=>s.errors[id(w)]).sort((a,b)=>s.errors[id(b)]-s.errors[id(a)])
 const passed=w=>!!s.cards[id(w)]?.mastered
 const complete=a=>a.every(passed)
 const originalBadges=['山林守望者','旅程规划师','街区探索家','校园向导','趋势观察员','营养研究员','职业领航员','实验室先锋','城市设计师','教育倡导者']
 const badgeTitles=['林间向导','登峰者','秋野旅人','古堡守卫','远航者','自然学家','小镇访客','观星者','城市漫游者','读书家']
 const badges=units.map((a,i)=>originalBadges[i]||badgeTitles[i%10]+' · '+Math.floor(i/10))
-function keepProgress(legacy=false){
+function keepProgress(legacy=false,state=s){
   if(legacy)for(let n=0;n<10;n++){
-    if(!words.slice(8*n,8*n+8).every(passed))break
-    s.unlocked=Math.max(s.unlocked,n+1)
+    if(!words.slice(8*n,8*n+8).every(w=>state.cards[id(w)]?.mastered))break
+    state.unlocked=Math.max(state.unlocked,n+1)
   }
-  s.unlocked=Math.min(units.length-1,s.unlocked)
+  state.unlocked=Math.min(units.length-1,state.unlocked)
 }
-try{keepProgress(JSON.parse(localStorage.getItem(key)||'null')?.version===1)}catch{keepProgress()}
-function record(w,rating){
+loadStudy()
+function record(w,rating,mode='read'){
   const unit=unitIndex.get(id(w))??-1
   const first=unit>=0&&!complete(units[unit])
-  learn(s,w,rating)
+  learn(s,w,rating,mode)
   if(first&&complete(units[unit])){
     s.xp+=30
     if(unit===s.unlocked)s.unlocked=Math.min(units.length-1,unit+1)
     toast('获得「'+badges[unit]+'」徽章 · +30 XP')
   }
-  persist()
 }
 const level=()=>{
   const first=units.findIndex(a=>!complete(a))
@@ -76,7 +152,11 @@ const ctx=()=>({toast,speak:(...args)=>speak(...args).catch(()=>toast('此设备
 window.addEventListener('coachchange',header)
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e})
 function go(next='home'){
-  dispose?.();dispose=null;stopSound();pop.close()
+  if(personalUrl){URL.revokeObjectURL(personalUrl);personalUrl=null}
+  if(next!=='home'&&view==='home')trail()
+  if(next==='home'&&window.history.state?.training)window.history.replaceState(null,'')
+  pauseClock()
+  dispose?.();dispose=null;stopSound();pop.close();pop.replaceChildren()
   if(next==='map'&&view!=='map')mapPage=Math.floor(current()/10)
   view=next;session=game=null;header();window.scrollTo(0,0)
   if(modes.includes(view)){
@@ -84,33 +164,59 @@ function go(next='home'){
     dispose=renderCoach($('#coach'),view,ctx())
   }else main.innerHTML=({home,map,games:practice,library,errors:mistakes}[view]||home)()
 }
+function trail(){
+  try{
+    if(!window.history.state?.training)window.history.pushState({training:true},'')
+  }catch{}
+}
 function home(){
+  displayDay=day()
   const n=current(),a=units[n],count=today().list.length
   const monday=(new Date().getDay()+6)%7
-  const newCount=level()<0?0:a.filter(w=>!s.cards[id(w)]).length
+  const newCount=dailyTarget(s,deck(),day())
   const err=errors().length
-  return planCard(s,deck(),day())+`<div class="dashboard"><div class="leftcol">
+  const reviews=due().length
+  const delayed=Object.values(s.retests).filter(t=>t<=Date.now()).length
+  const titles={main:'闯关',cards:'词卡',practice:'练习',short:'10 分钟'}
+  const slot=s.lastRun,r=s.runs[slot]
+  const hint=r?titles[slot]+' · '+(r.i+1)+' / '+r.ids.length+(slot==='practice'?' 题':' · '+r.ids[r.i]):''
+  const overdue=reviewQueue(s.cards,deck()).some(w=>s.cards[id(w)].due<day())
+  const other=Object.keys(s.runs).filter(k=>k!==slot&&k!=='short')
+  const regular=r?button('start','按今日计划学'+icon('next',13),'textbtn'):''
+  return `<div class="homeFlow"><div class="dashboard dailyLead"><div class="leftcol">
     <section class="hero"><div class="heroBody">
     <div class="tag">${icon('flag',15)} 第 ${String(n+1).padStart(2,'0')} 关 <span>·</span> ${esc(a[0].skill)}</div>
     <h1>${esc(a[0].topic)}</h1>
-    <div class="numbers">待学新词 <b>${newCount}</b><i></i> 到期复习 <b>${due().length}</b></div>
-    ${button('start',(level()<0&&!due().length?'巩固词汇':count?'继续闯关':'开始闯关')+icon('right',20),'btn cta')}
+    <div class="numbers">复习 <b>${reviews}</b><i></i> 新词 <b>${newCount}</b><i></i> 错词 <b>${err}</b></div>
+    <div class="studyPaths">${r?button('resume','继续上次'+icon('right',19),'btn cta'):button('start',(level()<0&&!reviews?'巩固词汇':'开始闯关')+icon('right',19),'btn cta')}
+      ${button('short',icon('timer',17)+(s.runs.short?'继续 10 分钟':'今天只学 10 分钟'),'shortcut')}</div>
+    ${r?`<div class="lastPlace" title="${esc(hint)}">${esc(hint)}</div>`:''}
     </div></section>
+    ${r||overdue||s.spread||delayed?`<div class="routeLinks">${regular}
+      ${other.map(k=>button('resume:'+k,'续学'+titles[k],'textbtn')).join('')}
+      ${overdue||s.spread?button('spread',s.spread?'调整分摊 · 暂缓 '+heldBack(s,day()).size+' 词':'分摊积压','textbtn'):''}
+      ${delayed?button('repeated','到期回测 '+delayed+' 词','textbtn'):''}</div>`:''}
+    </div>
+    <aside>    <section class="box target"><div class="row"><h2>今日目标</h2>${tool('goal','edit','修改每日目标')}</div>
+    <div class="daily"><strong>${count}</strong> / ${s.goal} 词 <span class="reward">+20 XP</span></div>
+    ${progress(count,s.goal)}<p class="hint">${today().done?(left()?'今日已打卡 · 新目标还差 '+left()+' 词':'今日已打卡，明天继续！'):'再掌握 '+left()+' 个词，完成今天的打卡'}</p>
+    <div class="streak">${flame}<div><b>连续打卡 <strong>${streak(s)}</strong> 天</b><small>累计 ${s.xp} XP</small></div></div>
+    <div class="week">${Array.from('一二三四五六日',(t,i)=>`<div class="${i===monday?'now':''}">${t}<i class="${s.daily[day(i-monday)]?.done?'hit':''}">${s.daily[day(i-monday)]?.done?icon('check',14):new Date(day(i-monday)+'T12:00:00').getDate()}</i></div>`).join('')}</div>
+    ${button('weekly','查看学习周报'+icon('next',13),'textbtn seeWeek')}</section>
+</aside></div>
+    ${planCard(s,deck(),day(),reviews)}
+    <div class="dashboard"><div class="leftcol">
     <section class="box route"><div class="row"><h2>闯关地图</h2>${button('map','全部 '+units.length+' 关'+icon('next',14),'textbtn')}</div>
     <div class="islands">${units.slice(Math.min(n,units.length-4),Math.min(n,units.length-4)+4).map((u,i)=>node(u,i+Math.min(n,units.length-4))).join('')}</div></section>
     ${gameList()}</div>
     <aside>
-    <section class="box target"><div class="row"><h2>今日目标</h2>${tool('goal','edit','修改每日目标')}</div>
-    <div class="daily"><strong>${count}</strong> / ${s.goal} 词 <span class="reward">+20 XP</span></div>
-    ${progress(count,s.goal)}<p class="hint">${today().done?(left()?'今日已打卡 · 新目标还差 '+left()+' 词':'今日已打卡，明天继续！'):'再掌握 '+left()+' 个词，完成今天的打卡'}</p>
-    <div class="streak">${flame}<div><b>连续打卡 <strong>${streak(s)}</strong> 天</b><small>累计 ${s.xp} XP</small></div></div>
-    <div class="week">${Array.from('一二三四五六日',(t,i)=>`<div class="${i===monday?'now':''}">${t}<i class="${s.daily[day(i-monday)]?.done?'hit':''}">${s.daily[day(i-monday)]?.done?icon('check',14):new Date(day(i-monday)+'T12:00:00').getDate()}</i></div>`).join('')}</div></section>
     <section class="box quick"><h2>巩固复习</h2>
     ${quick('review','repeat','到期复习',due().length+' 词','violet')}
-    ${quick('errors','note','错题本',err+' 词','peach')}</section>
+    ${quick('errors','note','错题本',err+' 词','peach')}
+    ${quick('daily-errors','edit','今日错词练习',(s.wrongDays[day()]?.length||0)+' 词','mint')}</section>
     <section class="box quick"><div class="row"><h2>AI 陪练</h2><small>${esc(coachProvider()||'本地体验')}</small></div>
     ${modes.map((m,i)=>quick(m,['mic','edit','spark'][i],modesCN[i], '', ['mint','sky','violet'][i])).join('')}</section>
-    </aside></div>`
+    </aside></div></div>`
 }
 function quick(act,i,t,num,color){
   return button(act,`<i class="tile ${color}">${icon(i,19)}</i>${t}<small>${num}</small>${icon('next',15)}`,'quickbtn')
@@ -138,7 +244,7 @@ function gameList(){
   return `<section class="box games"><div class="row"><h2>专项练习</h2>${view==='home'?button('games','练习场'+icon('next',14),'textbtn'):''}</div><div class="gamegrid">${games.map(([g,i,t,d],j)=>button('play:'+g,`<i class="tile ${['sky','peach','violet','mint'][j]}">${icon(i,23)}</i><b>${t}</b><small>${d}</small>`,'gamebtn')).join('')}</div></section>`
 }
 function practice(){
-  return pageTitle('QUICK PRACTICE','练习场','优先复习错词，再从已解锁关卡和导入词书抽题。')+gameList()+`<div class="box practiceMore">${quick('errors','note','错题回炉',errors().length+' 词','peach')}${quick('generate','spark','用今日错词出题','','violet')}</div>`
+  return pageTitle('QUICK PRACTICE','练习场','优先复习错词，再从已解锁关卡和导入词书抽题。')+gameList()+`<div class="box practiceMore">${quick('daily-errors','edit','今日错词练习',(s.wrongDays[day()]?.length||0)+' 词','mint')}${quick('errors','note','错题回炉',errors().length+' 词','peach')}${quick('generate','spark','用今日错词出题','','violet')}</div>`
 }
 function popup(title,body){
   pop.innerHTML=`<div class="row"><h2>${esc(title)}</h2>${tool('close','close','关闭')}</div>${body}`
@@ -146,13 +252,13 @@ function popup(title,body){
 }
 function mistakes(){
   const bad=errors()
-  return pageTitle('TRY AGAIN','错题本','答错的词会自动加入下一轮练习，掌握后移出。')+`<div class="box">${bad.length?button('retry','复习 '+bad.length+' 个错词 '+icon('right')):'暂时没有错题，去练习场试一试吧。'}${bad.map(w=>`<div class="wordrow"><b>${esc(w.word)}</b> ${esc(w.zh)}<small>错 ${s.errors[id(w)]} 次</small></div>`).join('')}</div>`
+  return pageTitle('TRY AGAIN','错题本','答错的词会自动加入下一轮练习，掌握后移出。')+`<div class="box"><div class="actions mistakeLinks">${button('daily-errors','今日错词练习')}${button('repeated','反复错词与回测','btn light')}${button('weekly','学习周报','textbtn')}</div>${bad.length?button('retry','复习 '+bad.length+' 个错词 '+icon('right')):'暂时没有错题，去练习场试一试吧。'}${bad.map(w=>`<div class="wordrow"><b>${esc(w.word)}</b> ${esc(w.zh)}<small>错 ${s.errors[id(w)]} 次</small></div>`).join('')}</div>`
 }
 
-const writingKeys=['draft1','draft2','prompt1','prompt2']
+
 function library(){
   const books=s.books
-  return pageTitle('MY LIBRARY','我的词库','词书和进度存放在当前浏览器，换设备前记得导出备份。')+
+  return pageTitle('MY LIBRARY','我的词库','离线文件和网站的进度不会自动互通。换设备、移动文件或清理浏览器前，请导出备份。')+
   `<div class="lib"><section class="box"><div class="row"><h2>词书 · ${deck().length} 词</h2>${button('upload','导入词书')}</div>
     <input type="file" id="upload" accept=".csv,.txt,.json" hidden>
     <p class="hint">CSV、TXT 或 JSON · ${button('format','查看格式','textbtn')}</p>
@@ -160,22 +266,108 @@ function library(){
     ${quick('saved','link','关联词复习',s.bookmarks.length+' 词','violet')}
     <input type="search" id="searchWord" placeholder="查单词、释义或同义替换" aria-label="查词" maxlength="75"><div id="matches"></div>
     ${books.map((b,i)=>quick('book:'+i,'book',esc(b.name),b.words.length+' 词','sky')).join('')}
-    <h3>课件与材料</h3>
+    <h3>本地真题与材料</h3>
+    <p class="hint">从本机选取自己的 PDF、图片、音频或文本。材料只在本页打开，不上传、不随备份导出。</p>
+    <input type="file" id="personal" hidden accept=".pdf,.txt,.jpg,.jpeg,.webp,.png,.mp3,.wav,.m4a,.ogg">
+    ${button('personal','选择本地材料','chip')}<div id="localFile"></div>
     ${localMaterials.length?localMaterials.map((m,i)=>m.book?quick('material:'+i,'book',esc(m.name),'导入','peach'):`<a class="quickbtn" href="materials/${encodeURIComponent(m.name)}" download>${icon('note')}${esc(m.name)}<small>下载课件</small></a>`).join(''):'<p class="hint">将词书或课件放入 materials/ 后，重启服务或重新构建即可在这里看到。</p>'}
     </section>
-    <section class="box"><h2>学习备份</h2><p class="hint">包括词书、复习计划、错词、打卡记录和作文草稿。备份不含 API Key。</p>
-    <div class="actions">${button('export','导出备份')}${button('restore','恢复备份','btn light')}</div>
+    <section class="box"><h2>学习备份</h2><p class="hint">v3 · 学习计划、词书、续学位置、作答历史、错题、收藏、回测和作文草稿。备份不含 API Key。</p>
+    <div class="actions">${button('export','导出备份')}${button('restore','恢复备份','btn light')}${undoAvailable()?button('undo','撤销最近一次导入','textbtn'):''}</div>
     <input id="restore" type="file" accept=".json" hidden><h3>安装到设备</h3><p class="hint">在 HTTPS 或本机服务打开，用浏览器菜单「添加到主屏幕」。首次加载完成后可离线复习。</p>
     ${installPrompt?button('install','安装 Ain IELTS'):''}</section></div>`
+}
+function writing(){
+  try{return currentWriting(localStorage)}catch{return {}}
+}
+function download(raw,name='Ain-IELTS'){
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}))
+  a.download=name+'-'+day()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+function exportStudy(){
+  if(!dirty&&!damaged&&!fresh())return
+  download(JSON.stringify({...s,writing:writing(),exportedAt:new Date().toISOString()}))
+}
+function undoAvailable(){
+  try{return localStorage.getItem(undoKey)!==null}catch{return false}
+}
+function preview(incoming,label,undo=false,note=''){
+  const current={...s,writing:currentWriting(localStorage)}
+  const stats=previewChanges(current,incoming)
+  proposal={incoming,current,undo}
+  const {added,conflicts,removed,overwritten}=stats
+  popup(label,`<div class="changes">
+    <div><b>新增 ${added}</b><b>冲突 ${conflicts}</b><b>覆盖 ${overwritten}</b></div>
+    <p>${esc(note)}${incoming.books.length} 本词书 · ${Object.keys(incoming.cards).length} 个已学词 · ${incoming.history.length} 次作答</p>
+    <p>${incoming.plan?'目标 '+incoming.plan.score.toFixed(1)+' 分 · 考试 '+esc(incoming.plan.examDate):'未设备考计划'} · 每日 ${incoming.goal} 词</p>
+    <p class="hint">按词卡、整本词书、逐次作答、日记录、草稿及设置项计数。相同项跳过。覆盖数含 ${conflicts} 个冲突和 ${removed} 个仅当前存档有的项目。</p>
+    <p>${undo?'撤销将回到导入前。之后的进度会被替换，请先导出。':'确认后才写入，最近一次导入可以撤销。'}${damaged?'原档无法读取，请先下载原始存档，损坏数据无法撤销。':''}</p>
+    <p class="import-fail" role="alert"></p>
+    <div class="actions">${button('close','取消','btn light')}${button('confirm-import',undo?'确认撤销':'确认导入')}</div>
+  </div>`)
+}
+function showBackup(raw,undo=false){
+  const obj=JSON.parse(raw)
+  const incoming=restore(obj)
+  if(obj.version===1)keepProgress(true,incoming)
+  const ids=new Set([...words,...incoming.books.flatMap(b=>b.words)].map(id))
+  for(const r of Object.values(incoming.runs)){
+    if(r.ids.some(k=>!ids.has(k)))throw Error('备份缺少本轮使用的词，请检查词书')
+  }
+  const draft=importWriting(obj.writing,currentWriting(localStorage))
+  const label=undo?'撤销最近一次导入':'恢复备份 · v'+obj.version
+  preview({...incoming,writing:draft},label,undo,obj.version<3?'旧版迁移，保留原复习日期。':'')
+}
+function applyImport(){
+  if(!proposal||!fresh(true))return
+  const {current,incoming,undo}=proposal
+  try{
+    if(JSON.stringify(current.writing)!==JSON.stringify(currentWriting(localStorage)))throw Error('作文草稿已更新，请重新预览')
+    restore(incoming)
+    const raw=replaceProgress(localStorage,current,incoming,undo)
+    adopt(raw)
+    proposal=null
+    go('library')
+    toast(undo?'已撤销，进度恢复到导入前':'已导入，可在学习备份中撤销')
+  }catch(err){
+    $('.import-fail').textContent=err.message.includes('作文')?err.message:'写入失败，原档已保留。请检查存储空间或先导出备份。'
+  }
 }
 function importText(text,name){
   const data=parseBook(text,name)
   const existing=new Set(deck().map(id)), fresh=data.filter(w=>!existing.has(id(w)))
   if(!fresh.length)return toast('词库中已有这些单词，未重复添加')
-  s.books.push({name:name.slice(0,120),words:fresh})
-  if(!persist()){s.books.pop();return}
-  go('library');toast('已导入 '+fresh.length+' 个新词，重复 '+(data.length-fresh.length)+' 个')
+  const incoming={...s,books:[...s.books,{name:name.slice(0,120),words:fresh}],writing:currentWriting(localStorage)}
+  preview(incoming,'导入词书',false,`新增 ${fresh.length} 词，已跳过 ${data.length-fresh.length} 个重复词。${name.slice(0,80)} · `)
 }
+
+let personalUrl
+function personalFile(f){
+  if(personalUrl)URL.revokeObjectURL(personalUrl)
+  const kind=f.type==='application/pdf'?'pdf':/^image\/(png|jpeg|webp)$/.test(f.type)?'img':f.type.startsWith('audio/')?'audio':f.type==='text/plain'?'txt':null
+  const target=$('#localFile')
+  target.replaceChildren()
+  if(!kind)return toast('支持 PDF、图片、音频和 TXT 文件')
+  const title=document.createElement('h3')
+  title.textContent=f.name
+  target.append(title)
+  const el=document.createElement(({img:'img',audio:'audio',pdf:'a',txt:'pre'})[kind])
+  target.append(el)
+  if(kind==='txt'){
+    if(f.size>3000000)return toast('文本请控制在 3 MB 内')
+    return f.text().then(text=>el.textContent=text).catch(()=>toast('无法读取本地文本'))
+  }
+  personalUrl=URL.createObjectURL(f)
+  if(kind==='pdf'){
+    el.href=personalUrl;el.target='_blank';el.rel='noopener noreferrer'
+    el.textContent='在浏览器打开本地 PDF ↗'
+    return
+  }
+  el.controls=true
+  el.src=personalUrl
+}
+
 async function loadMaterials(){
   try{
     const raw=window.AIN_MATERIALS??await fetch('./materials/index.json').then(r=>r.json())
@@ -186,39 +378,160 @@ async function loadMaterials(){
 document.addEventListener('change',async e=>{
   const input=e.target,f=input.files?.[0]
   if(input.id==='chapter'){mapPage=Number(input.value);go('map');return}
+  if(input.id==='personal'&&f){input.value='';return personalFile(f)}
   if(!f||!['upload','restore'].includes(input.id))return
   input.value=''
   try{
     if(f.size>(input.id==='upload'?5000000:16000000))throw Error('文件过大，请拆分后再导入')
     const raw=await f.text()
     if(input.id==='upload')return importText(raw,f.name)
-    const backup=JSON.parse(raw),restored=restore(backup)
-    if(!confirm('恢复将替换当前学习进度、词书和备份中的作文草稿，确定继续？'))return
-    const old=s;s=restored;keepProgress(backup.version===1)
-    if(!persist()){s=old;return}
-    if(backup.writing){
-      for(const name of writingKeys){
-        const value=backup.writing[name]
-        if(typeof value==='string')localStorage.setItem('ain.coach.'+name,value.slice(0,12000))
-      }
-    }
-    go('library');toast('备份已恢复')
+    showBackup(raw)
   }catch(err){toast(err instanceof SyntaxError?'JSON 文件格式有误':err.message)}
 })
 function unique(arr){return [...new Map(arr.map(w=>[id(w),w])).values()]}
-function start(arr,title,unit=-1,reviews=[]){
-  if(!arr.length)return toast('暂时没有需要复习的词')
-  dispose?.();dispose=null;view='study';header()
-  session={arr:unique(arr),title,unit,reviews:new Set(reviews.map(id)),i:0,flip:false,fuzzy:new Set(),xp:s.xp,was:level(),checked:today().done}
+function clockText(ms){
+  const seconds=Math.ceil(ms/1000)
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+}
+let tick,started,displayDay=day()
+function debitTime(){
+  if(!started||session?.slot!=='short')return
+  session.ms=Math.max(0,session.ms-Math.max(0,Date.now()-started))
+  started=Date.now()
+}
+function stopTimer(){
+  clearInterval(tick);started=null
+}
+function pauseClock(){
+  if(!started)return
+  debitTime();stopTimer()
+  if(session?.slot==='short')checkpoint()
+}
+function runTimer(){
+  stopTimer()
+  if(session?.slot!=='short'||document.hidden)return
+  started=Date.now()
+  tick=setInterval(()=>{
+    debitTime()
+    if($('#short-clock'))$('#short-clock').textContent=clockText(session.ms)
+    if(session.ms<=0){
+      stopTimer()
+      checkpoint()
+      go()
+      toast('10 分钟到了，已保留剩下的词。可继续下一段。')
+    }
+  },500)
+}
+function checkpoint(){
+  if(!session)return
+  debitTime()
+  const {slot,arr,i,title,unit,fuzzy,reviews,flip,xp,was,ms}=session
+  saveRun(s,slot,i>=arr.length?null:{ids:arr.map(id),i,title,unit,fuzzy:[...fuzzy],reviews:[...reviews],flip,xp,was,ms})
+  persist()
+}
+function savePractice(){
+  const g=game
+  const {list,i,kind,failed,done,right,answered,selected,typed}=g
+  saveRun(s,'practice',i===list.length?null:{ids:list.map(id),i,kind,failed:[...failed],done:[...done],right,answered,selected,typed})
+  persist()
+}
+function training(next){
+  if(view==='home')trail()
+  dispose?.();dispose=null;stopSound();stopTimer();session=game=null
+  view=next
+  header()
+}
+function resume(slot=s.lastRun){
+  const r=s.runs[slot]
+  if(!r)return toast('还没有未完成的练习')
+  const lookup=new Map(deck().map(w=>[id(w),w]))
+  const arr=r.ids.map(k=>lookup.get(k))
+  if(arr.some(w=>!w))return toast('词书不完整，请先恢复学习备份')
+  if(slot==='practice'){
+    training('game')
+    game={...r,matching:['syn','pair'].includes(r.kind),list:arr,chosen:null,failed:new Set(r.failed),done:new Set(r.done),options:deck()}
+    if(slot!==s.lastRun)savePractice()
+    return round()
+  }
+  training('study')
+  session={...r,arr,slot,reviews:new Set(r.reviews),fuzzy:new Set(r.fuzzy),checked:today().done,ms:r.ms||600000}
+  if(slot!==s.lastRun)checkpoint()
+  runTimer()
   card()
 }
-function startUnit(i,auto=false){
-  if(!accessible(i))return toast('先掌握上一关的全部单词来解锁')
-  const u=units[i],a=complete(u)?u:u.filter(w=>!passed(w))
-  const reviews=auto?unique([...due(),...errors()]):[]
-  const list=auto?[...reviews,...(level()<0&&reviews.length?[]:a)]:a
-  start(list,'第 '+(i+1)+' 关 · '+u[0].topic,i,auto?reviews:[])
+function start(arr,title,unit=-1,reviews=[],slot=unit>=0?'main':'cards'){
+  if(!arr.length)return toast('暂时没有需要复习的词')
+  training('study')
+  session={arr:unique(arr),slot,title,unit,reviews:new Set(reviews.map(id)),i:0,flip:false,fuzzy:new Set(),xp:s.xp,was:level(),checked:today().done,ms:600000}
+  checkpoint()
+  runTimer()
+  card()
 }
+function startUnit(i,auto=false,short=false){
+  if(!accessible(i))return toast('先掌握上一关的全部单词来解锁')
+  const u=units[i],skip=heldBack(s,day())
+  const a=complete(u)?u:u.filter(w=>!passed(w))
+  const reviews=auto?unique([...due(),...errors().filter(w=>!skip.has(id(w)))]):[]
+  let fresh=a
+  if(auto){
+    const limit=dailyTarget(s,deck(),day())
+    const newWords=a.filter(w=>!s.cards[id(w)])
+    const old=a.filter(w=>s.cards[id(w)]&&!skip.has(id(w))&&!passed(w))
+    fresh=level()<0?(reviews.length?[]:u):[...old,...newWords.slice(0,limit)]
+    if(!fresh.length&&!reviews.length){
+      if(skip.size)return toast('已完成今天的分摊任务，可在分摊设置中调整')
+      if(short)return start(shuffle(deck().filter(passed)).slice(0,20),'10 分钟巩固',-1,[],'short')
+      return popup('今天的计划已完成',`<p class="hint">可以休息了，也可以自行加练本关。新词会计入今天的记录。</p>${button('extra:'+i,'加练本关')}`)
+    }
+  }
+  const list=unique([...reviews,...fresh])
+  start(short?list.slice(0,20):list,short?'10 分钟学习':'第 '+(i+1)+' 关 · '+u[0].topic,i,reviews,short?'short':'main')
+}
+function openSpread(){
+  const past=reviewQueue(s.cards,deck()).filter(w=>s.cards[id(w)].due<day())
+  if(!past.length&&!s.spread)return toast('没有积压的复习词')
+  popup('分摊积压',`<p class="hint">只分配过期未复习的 ${past.length} 个词。当天新增的到期词照常复习，原来的记忆间隔和日期不变。</p>
+    <div class="actions">${[2,3,5,7].map(n=>button('days:'+n,n+' 天','chip')).join('')}</div>
+    <div id="spreadRows"></div>
+    <div class="actions">${s.spread?button('clear-spread','取消分摊','btn light'):''}${past.length?button('apply-spread','按此分摊'):''}</div>
+    <p class="hint">计划从今天开始，没做完会累计到次日。已保存的练习仍可按原顺序续学。</p>`)
+  renderSpread(s.spread?.days||3)
+}
+function renderSpread(n){
+  const past=reviewQueue(s.cards,deck()).filter(w=>s.cards[id(w)].due<day())
+  const counts=allocations(past.length,n)
+  const rows=$('#spreadRows')
+  rows.dataset.days=n
+  pop.querySelectorAll('[data-do^="days:"]').forEach(x=>x.classList.toggle('on',x.dataset.do==='days:'+n))
+  const old=heldBack(s,day())
+  const todayDue=reviewQueue(s.cards,deck()).filter(w=>s.cards[id(w)].due===day()).length
+  rows.innerHTML=`<table><thead><tr><th>日期</th><th>当前安排</th><th>分摊后</th></tr></thead>
+    <tbody>${counts.map((count,i)=>{
+      const date=day(i)
+      const fixed=i?Object.values(s.cards).filter(c=>c.due===date).length:todayDue
+      const hold=heldBack(s,date)
+      const last=i?heldBack(s,day(i-1)):null
+      const before=past.filter(w=>i?(last.has(id(w))&&!hold.has(id(w))):!old.has(id(w))).length
+      return `<tr><th>${i?date.slice(5):'今天'}</th><td>${fixed+before} 词</td><td>${fixed+count} 词</td></tr>`
+    }).join('')}</tbody></table>`
+}
+function insights(tab){
+  openInsights(tab,s,deck(),day(),{
+    practice:(kind,items)=>play(kind==='listen'?'dictate':kind,items),
+    delay:(w,minutes)=>{
+      if(!fresh(true))return false
+      const t=new Date()
+      if(minutes===1440)t.setDate(t.getDate()+1)
+      else t.setMinutes(t.getMinutes()+minutes)
+      const target=s,backup={...s.retests}
+      s.retests[id(w)]=t.getTime()
+      if(!persist()){target.retests=backup;return false}
+      toast('已安排延迟回测')
+      return true
+    }
+  })
+}
+
 function synonyms(w){
   if(!w.syn?.length)return ''
   const skill={Reading:'阅读替换',Writing:'写作升级',Speaking:'口语表达',Listening:'听力辨义'}[w.skill]||'语境替换'
@@ -239,22 +552,23 @@ function saveRelated(w,j){
   const term=w.syn[j].trim(),k=term.toLowerCase()
   if(!safeWord(k))return
   const had=s.bookmarks.includes(k)
-  const before=JSON.stringify(s)
+  const prior=s,before=JSON.stringify(s)
   if(had)s.bookmarks=s.bookmarks.filter(a=>a!==k)
   else {
     if(!deck().some(v=>id(v)===k)){
-      let book=s.books.find(b=>b.name==='关联表达')
+      let book=s.books.find(b=>b.name==='关联表达'&&b.words.length<5000)
       if(!book){book={name:'关联表达',words:[]};s.books.push(book)}
       book.words.push(...parseBook(JSON.stringify([{word:term,zh:w.zh,skill:w.skill||'Reading',syn:[w.word],topic:'关联表达',hook:'通过 '+w.word+' 记忆这一表达。'}]),'related.json'))
     }
     s.bookmarks.push(k)
   }
   pop.close()
-  if(!persist()){s=JSON.parse(before);return}
+  if(!persist()){if(s===prior)s=JSON.parse(before);return}
   toast(had?'已移出关联词复习':'已加入词库 · 关联词复习')
 }
 let results=[]
 document.addEventListener('input',e=>{
+  if(game&&!game.answered&&e.target.matches('#spelling input')){game.typed=e.target.value;savePractice();return}
   if(e.target.id!=='searchWord')return
   const q=e.target.value.trim().toLowerCase()
   if(!q){$('#matches').innerHTML='';return}
@@ -264,6 +578,7 @@ document.addEventListener('input',e=>{
 })
 const mask=w=>w.example?.replace(new RegExp('\\b'+w.word+'\\b','gi'),'______')
 function card(){
+  if(!session)return
   stopSound()
   const {arr,title,i,flip}=session,w=arr[i]
   const review=session.reviews?.has(id(w))
@@ -272,7 +587,8 @@ function card(){
   const link=encodeURIComponent(w.word.toLowerCase().replaceAll(' ','-'))
   const info=(label,value)=>value?`<div><small>${label}</small>${esc(value)}</div>`:''
   main.innerHTML=`<div class="study">
-   <div class="row">${tool('home','close','退出本轮')}<b>${esc(reading)}</b><span>${i+1} / ${arr.length}</span></div>${progress(i+1,arr.length)}
+   <div class="row">${tool('home','back','暂停并退出')}<b>${esc(reading)}</b><span>${i+1} / ${arr.length}</span></div>${progress(i+1,arr.length)}
+   ${session.slot==='short'?`<div class="shortRow">${icon('timer',17)}<b id="short-clock">${clockText(session.ms)}</b><small>剩余时间</small>${button('home','提前结束，保留进度','textbtn')}</div>`:''}
    <article class="box flash">
    <div class="tag">${esc(w.skill||'我的词书')} · ${esc(w.topic||title)}</div>
    <h1 lang="en">${esc(w.word)}</h1>
@@ -291,11 +607,15 @@ function card(){
 function rate(n){
   if(!session?.flip)return
   const t=session,w=t.arr[t.i]
+  t.checked=today().done
   record(w,n)
   requeue(t,w,n)
   if(!t.checked&&today().done){t.checked=true;toast('打卡成功 · 额外获得 20 XP')}
   t.flip=false
-  if(++t.i<t.arr.length)return card()
+  t.i++
+  checkpoint()
+  if(t.i<t.arr.length)return card()
+  stopTimer()
   stopSound()
   const unlock=t.was>=0&&level()!==t.was
   const next=level()
@@ -304,7 +624,7 @@ function rate(n){
   <p>${unlock?'获得「'+badges[t.was]+'」徽章 · ':''}+${s.xp-t.xp} XP · ${left()?'再学 '+left()+' 词完成今日目标':'今日已打卡'}</p>
   <div class="actions center">${button('home','回到首页','btn light')}${button(next<0?'games':'start',next<0?'专项练习':'继续闯关')}</div></section>`
 }
-function play(kind){
+function play(kind,items){
   const pool=unique([...errors(),...shuffle([...units.slice(0,current()+1).flat(),...s.books.flatMap(b=>b.words)])])
   const arr=pool.filter(w=>kind==='syn'?w.syn?.length:kind==='spell'?w.example&&mask(w)!==w.example:true)
   const matching=kind==='pair'||kind==='syn'
@@ -312,45 +632,69 @@ function play(kind){
   if(kind==='listen'&&!window.speechSynthesis?.getVoices().some(v=>/^en[-_]/i.test(v.lang))){
     eligible=arr.filter(w=>words.includes(w))
   }
-  const list=(matching||kind==='listen'?optionsFor(eligible,kind):eligible).slice(0,matching?4:6)
+  const list=items||(matching||kind==='listen'?optionsFor(eligible,kind):eligible).slice(0,matching?4:6)
+  if(!list.length)return toast('没有符合条件的词')
   const right=shuffle(list.map((_,i)=>i))
-  view='game';header()
-  game={kind,list,matching,right,i:0,failed:new Set(),done:new Set(),chosen:null,answered:false,options:arr}
+  training('game')
+  game={kind,list,matching,right,i:0,failed:new Set(),done:new Set(),chosen:null,answered:false,selected:!!items,typed:'',options:arr}
+  savePractice()
   round()
 }
+function playAgain(){
+  const g=game,i=g.i
+  speak(g.list[i].word,s.accent).catch(()=>{
+    if(g===game&&g.i===i&&!g.answered){
+      const msg=$('#noVoice')
+      if(msg)msg.textContent='暂时无法播放，切换到文字拼写也能完成本轮。'
+    }
+  })
+}
 function round(){
+  if(!game)return
   const g=game,{kind,list,i,matching}=g,w=list[i]
   if(i===list.length){
     stopSound()
     main.innerHTML=`<div class="box finish">${island(2,false,true)}<h1>练习完成</h1><p>首次答对 ${list.length-g.failed.size} / ${list.length} · ${g.failed.size?'错词已加入复习':'全部答对'}</p><div class="actions center">${button('games','再练一次','btn light')}${button(g.failed.size?'retry':'home',g.failed.size?'错题回炉':'回到首页')}</div></div>`
     game=null;return
   }
-  const label=games.find(x=>x[0]===kind)[2]
+  const label={dictate:'听写',read:'看懂词义'}[kind]||games.find(x=>x[0]===kind)[2]
+  const listen=kind==='dictate'||kind==='listen'
+  const cue=listen?`${button('again',icon('sound',30)+' 重播','btn playSound')}
+    <div id="noVoice" role="status" class="hint"></div>${button('fallback','改用文字拼写','textbtn')}`:''
   let body=''
   if(matching){
     const col=(xs,side)=>xs.map(k=>`<button class="answer ${g.chosen?.[0]===side&&g.chosen[1]===k?'chosen':''}" data-do="${side}:${k}" ${g.done.has(k)?'disabled':''}>${esc(side==='a'?list[k].word:kind==='syn'?list[k].syn[0]:list[k].zh)}</button>`).join('')
     body=`<p>各选一项，把两列的对应词配成一组。</p><div class="columns"><div>${col(list.map((_,j)=>j),'a')}</div><div>${col(g.right,'b')}</div></div>`
-  }else if(kind==='spell'){
-    body=`<h2>${esc(mask(w))}</h2><p>${esc(w.cn||w.zh)}</p><form id="spelling"><input autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="输入缺失的单词" aria-label="拼写" required maxlength="80"><button class="btn">检查</button></form>`
+  }else if(kind==='spell'||kind==='dictate'){
+    const sentence=mask(w)
+    const cloze=sentence&&sentence!==w.example
+    body=(cue||`<h2>${cloze?esc(sentence):'根据释义写出英文'}</h2><p>${esc(cloze?w.cn||w.zh:w.zh)}</p>`)+
+      `<form id="spelling"><input autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="输入单词" aria-label="拼写" required maxlength="80" value="${esc(g.typed)}"><button class="btn">检查</button></form>`
   }else{
     const choices=shuffle([w,...optionsFor(shuffle(g.options),kind).filter(a=>a.zh.toLowerCase()!==w.zh.toLowerCase()).slice(0,3)])
     g.choices=choices
-    body=`${button('again',icon('sound',30)+' 重播','btn playSound')}<div class="choices">${choices.map((v,j)=>button('option:'+j,esc(v.zh),'answer')).join('')}</div>`
+    body=`${cue||'<h2 lang="en">'+esc(w.word)+'</h2>'}<div class="choices">${choices.map((v,j)=>button('option:'+j,esc(v.zh),'answer')).join('')}</div>`
   }
-  main.innerHTML=`<section class="study"><div class="row">${tool('games','close','结束练习')}<b>${label}</b>${i+1} / ${list.length}</div>${progress(i+1,list.length)}<div class="box quiz">${body}<div id="result" aria-live="polite"></div></div></section>`
-  if(kind==='listen')ctx().speak(w.word,s.accent)
-  if(kind==='spell')$('#spelling input').focus()
+  main.innerHTML=`<section class="study"><div class="row">${tool('games','close','暂停练习')}<b>${g.selected?'错词练习 · ':''}${label}</b>${i+1} / ${list.length}</div>${progress(i+1,list.length)}<div class="box quiz">${body}<div id="result" aria-live="polite"></div></div></section>`
+  if(g.answered)return showAnswer()
+  if(listen)playAgain()
+  $('#spelling input')?.focus()
+}
+function showAnswer(){
+  const g=game,w=g.list[g.i],ok=!g.failed.has(g.i)
+  main.querySelectorAll('.answer,form input,form button,[data-do="fallback"]').forEach(b=>b.disabled=true)
+  $('#result').innerHTML=`<p class="${ok?'good':'oops'}">${ok?'答对了':'已加入错题本'} · ${esc(w.word)} · ${esc(w.zh)}</p>${button('next','下一题 '+icon('right'))}`
+  $('#result button').focus()
 }
 function answer(ok){
   const g=game
   if(g.answered)return
   g.answered=true
   const w=g.list[g.i]
-  record(w,ok?1:3)
+  record(w,ok?1:3,['listen','dictate'].includes(g.kind)?'listen':g.kind==='spell'?'write':'read')
   if(!ok)g.failed.add(g.i)
-  main.querySelectorAll('.answer,form input,form button').forEach(b=>b.disabled=true)
-  $('#result').innerHTML=`<p class="${ok?'good':'oops'}">${ok?'答对了':'已加入错题本'} · ${esc(w.word)} · ${esc(w.zh)}</p>${button('next','下一题 '+icon('right'))}`
-  $('#result button').focus()
+  savePractice()
+  showAnswer()
 }
 function pair(side,k){
   const g=game,a=g.chosen
@@ -361,6 +705,7 @@ function pair(side,k){
   if(ok){g.done.add(j);g.i++}
   else{g.failed.add(j);toast('还差一点，再试一次')}
   if(!ok||!g.failed.has(j))record(g.list[j],ok?1:3)
+  savePractice()
   round()
 }
 
@@ -372,22 +717,46 @@ document.addEventListener('submit',e=>{
   }
   if(e.target.id!=='spelling')return
   e.preventDefault()
-  answer($('#spelling input').value.trim().toLowerCase()===id(game.list[game.i]))
+  submitOnce(()=>answer($('#spelling input').value.trim().toLowerCase()===id(game.list[game.i])))
 })
 document.addEventListener('click',async e=>{
   const btn=e.target.closest('[data-do]')
   if(!btn)return
+  if(session?.busy||game?.busy)return
   const [act,arg]=btn.dataset.do.split(':'),n=Number(arg)
+  if((session||game)&&!['home','map','library','games','export','raw','close'].includes(act)&&!fresh())return
   if(['home','map','library','errors','games',...modes].includes(act))return go(act)
   const w=session?.arr[session.i]
   switch(act){
+    case 'resume':return resume(arg)
+    case 'short':return s.runs.short?resume('short'):startUnit(current(),true,true)
+    case 'extra':pop.close();return startUnit(n)
+    case 'spread':return openSpread()
+    case 'days':return renderSpread(n)
+    case 'apply-spread':{
+      const days=Number($('#spreadRows').dataset.days)
+      const words=reviewQueue(s.cards,deck()).filter(w=>s.cards[id(w)].due<day()).map(id)
+      s.spread={days,start:day(),words}
+      persist();return go()
+    }
+    case 'clear-spread':s.spread=null;persist();return go()
+    case 'daily-errors':return insights('mistakes')
+    case 'weekly':case 'repeated':return insights(act)
+    case 'personal':return $('#personal').click()
+    case 'retry-save':if(persist())toast('学习进度已保存');return
+    case 'raw':return download(baseline,'Ain-IELTS-recovery')
+    case 'confirm-import':return navigator.locks?.request?navigator.locks.request(key,applyImport):applyImport()
+    case 'undo':try{return showBackup(localStorage.getItem(undoKey),true)}catch{return toast('无法读取撤销记录')}
+    case 'fallback':if(!game?.answered){stopSound();game.kind='spell';savePractice();round()}return
+
     case 'api':return settings(ctx())
     case 'theme':s.theme=s.theme==='dark'?'light':'dark';persist();header();break
     case 'plan':return editPlan(s,deck(),day(),(next,g)=>{
-      const old=JSON.stringify(s)
+      if(!fresh(true))return false
+      const prior=s,old=JSON.stringify(s)
       s.plan=next
       if(g)updateGoal(s,g)
-      if(!persist()){s=JSON.parse(old);return false}
+      if(!persist()){if(s===prior)s=JSON.parse(old);return false}
       go();toast('备考计划已更新')
     })
     case 'mappage':mapPage=n;return go('map')
@@ -402,27 +771,27 @@ document.addEventListener('click',async e=>{
       pop.close()
       session.arr.splice(session.i+1,0,next)
       session.arr.splice(session.i+2,0,w)
-      session.i++;session.flip=true
+      session.i++;session.flip=true;checkpoint()
       return card()
     }
-    case 'result':start([results[n]],'词库查询');session.flip=true;return card()
+    case 'result':start([results[n]],'词库查询');if(session){session.flip=true;checkpoint();card()}return
     case 'close':return pop.close()
     case 'start':return startUnit(current(),true)
     case 'unit':return startUnit(n)
     case 'review':return start(due(),'到期复习')
     case 'retry':return start(errors(),'错题回炉')
-    case 'flip':session.flip=!session.flip;return card()
-    case 'rate':return rate(n)
+    case 'flip':session.flip=!session.flip;checkpoint();return card()
+    case 'rate':return submitOnce(()=>rate(n))
     case 'sound':s.accent=arg;persist()
       btn.parentElement.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));btn.classList.add('on')
       return ctx().speak(w.word,arg)
     case 'slow':return ctx().speak(w.word,s.accent,.75)
     case 'sentence':return ctx().speak(w.example,s.accent)
     case 'play':return play(arg)
-    case 'again':return ctx().speak(game.list[game.i].word,s.accent)
-    case 'option':return answer(game.choices[n]===game.list[game.i])
-    case 'a':case 'b':return pair(act,n)
-    case 'next':game.i++;game.answered=false;return round()
+    case 'again':return playAgain()
+    case 'option':return submitOnce(()=>answer(game.choices[n]===game.list[game.i]))
+    case 'a':case 'b':return submitOnce(()=>pair(act,n))
+    case 'next':if(game?.answered){game.i++;game.answered=false;game.typed='';savePractice();round()}return
     case 'upload':case 'restore':return $('#'+act).click()
     case 'book':{
       const b=s.books[n],unlearned=b.words.filter(w=>!passed(w))
@@ -438,20 +807,32 @@ document.addEventListener('click',async e=>{
     }
     case 'format':return popup('词书格式',`<h3>CSV</h3><pre>word,zh,example,cn\ncoast,海岸,We walked along the coast.,我们沿着海岸行走。</pre><h3>TXT</h3><pre>coast 海岸\nvoyage 航行</pre><h3>JSON</h3><pre>[{"word":"coast","zh":"海岸"}]</pre><p class="hint">可选字段包括 example、cn、syn、root、hook、coll、topic、skill。已有的单词与无效行会跳过。</p>`)
     case 'install':await installPrompt?.prompt();installPrompt=null;break
-    case 'export':{
-      const a=document.createElement('a')
-      const writing=Object.fromEntries(writingKeys.map(name=>[name,localStorage.getItem('ain.coach.'+name)||'']))
-      a.href=URL.createObjectURL(new Blob([JSON.stringify({...s,writing})],{type:'application/json'}))
-      a.download='Ain-IELTS-'+day()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);break
-    }
+    case 'export':return exportStudy()
   }
 })
 document.addEventListener('keydown',e=>{
-  if(!session||e.repeat||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]')||e.target.matches('input,textarea,select'))return
-  if(e.code==='Space'){e.preventDefault();session.flip=!session.flip;card()}
-  if(/^[1-3]$/.test(e.key)&&session.flip){e.preventDefault();rate(+e.key)}
+  if(!session||session.busy||e.repeat||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]')||e.target.matches('input,textarea,select'))return
+  if(e.code==='Space'){e.preventDefault();if(!fresh())return;session.flip=!session.flip;checkpoint();card()}
+  if(/^[1-3]$/.test(e.key)&&session.flip){e.preventDefault();submitOnce(()=>rate(+e.key))}
 })
-window.addEventListener('pageshow',()=>{if(view==='home')go()})
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='home'&&!pop.open)go()})
+function refreshHome(){
+  if(view==='home'&&!document.querySelector('dialog[open]')&&fresh())go()
+}
+window.addEventListener('pageshow',refreshHome)
+window.addEventListener('pagehide',pauseClock)
+window.addEventListener('popstate',()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());go()})
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return pauseClock()
+  if(session?.slot==='short')runTimer()
+  refreshHome()
+})
+setInterval(()=>{
+  if(document.hidden)return
+  if(displayDay!==day()){
+    displayDay=day()
+    if(session)card()
+    else refreshHome()
+  }else if(view==='home'&&Object.values(s.retests).some(t=>t<=Date.now()&&t>Date.now()-5000))refreshHome()
+},4000)
 go();loadMaterials()
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>toast('离线缓存不可用，仍可在线学习'))

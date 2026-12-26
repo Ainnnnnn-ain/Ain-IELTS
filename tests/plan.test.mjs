@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {planCard,normalizePlan} from '../plan.js'
+import {planCard,normalizePlan,dailyTarget} from '../plan.js'
 
 const deck = Array.from({length:120},(_,i)=>({word:'term'+i}))
 const today = '2026-12-26' // Saturday
@@ -82,4 +82,86 @@ test('short deadlines show the real workload and cap weekly goals at available v
   assert.match(html,/120 词/)
   assert.match(html,/高于打卡上限/)
   assert.match(html,/本周新词<\/span><b>0 \/ 120/)
+})
+
+const capped = {...plan,score:8,startScore:6.5,dailyCap:10}
+function studied(n,when=today,settings=capped) {
+  const keys=deck.slice(0,n).map(w=>w.word)
+  return {plan:settings,goal:30,cards:Object.fromEntries(keys.map(k=>[k,{mastered:false}])),
+    daily:{[when]:{newWords:keys,list:[],done:false}}}
+}
+
+test('optional starting score and new-word cap round trip without changing older plans',()=>{
+  assert.deepEqual(normalizePlan(capped),capped)
+  const legacy={score:8,examDate:plan.examDate,stage:plan.stage}
+  assert.deepEqual(normalizePlan(legacy),legacy)
+  assert.deepEqual(normalizePlan({...legacy,startScore:null}),legacy)
+  assert.equal(dailyTarget({plan:legacy},deck,today),12)
+  for (const startScore of [0,5.1,9.5,Infinity,'6.5',false]) {
+    assert.throws(()=>normalizePlan({...capped,startScore}),/备考计划/)
+  }
+  for (const dailyCap of [null,0,1.5,-1,10000,Infinity,'15',false]) {
+    assert.throws(()=>normalizePlan({...capped,dailyCap}),/备考计划/)
+  }
+})
+
+test('without a plan, only first encounters reduce today’s new-word allowance',()=>{
+  const state=studied(4,today,null)
+  state.daily[today].list=deck.slice(0,30).map(w=>w.word)
+  state.daily[today].newWords.push('TERM1','term3','foreign')
+  assert.equal(dailyTarget(state,deck,today),26)
+  assert.equal(dailyTarget(state,deck.slice(0,8),today),4)
+  assert.equal(dailyTarget(state,deck,'2026-12-27'),30)
+  assert.equal(dailyTarget({...state,goal:3},deck,today),0)
+  assert.equal(dailyTarget(state,[],today),0)
+})
+
+test('today’s cap and weekly limit count real first encounters, never a score or a review',()=>{
+  const state=studied(4)
+  const before=JSON.stringify(state)
+  assert.equal(dailyTarget(state,deck,today),6)
+  assert.equal(dailyTarget({...state,goal:100,plan:{...capped,startScore:4,score:9}},deck,today),6)
+  assert.match(render(state),/今日新词<\/span><b>4 \/ 10/)
+  assert.match(render(state),/本周新词<\/span><b>4 \/ 20/)
+  assert.match(render(state),/缺口 20 词/)
+  assert.equal(JSON.stringify(state),before)
+  const adjusted={...state,plan:{...capped,dailyCap:12}}
+  assert.equal(dailyTarget(adjusted,deck,today),8)
+  assert.doesNotMatch(render(adjusted),/缺口/)
+})
+
+test('a future starting date limits this week, and no new words are assigned outside the plan',()=>{
+  const state=studied(0,today,{...capped,startDate:'2026-12-27'})
+  assert.equal(dailyTarget(state,deck,today),0)
+  assert.match(render(state),/2026-12-27 开始/)
+  assert.match(render(state),/本周新词<\/span><b>0 \/ 10/)
+  assert.match(render(state),/缺口 30 词/)
+  assert.equal(dailyTarget(state,deck,'2026-12-27'),10)
+  assert.equal(dailyTarget(state,deck,plan.examDate),0)
+  assert.equal(dailyTarget(state,deck,'2027-01-06'),0)
+  const nextWeek=studied(0,today,{...capped,startDate:'2026-12-28'})
+  assert.match(render(nextWeek),/本周新词<\/span><b>不安排/)
+  const noTime=studied(0,today,{...capped,startDate:plan.examDate})
+  assert.equal(dailyTarget(noTime,deck,today),0)
+  assert.match(render(noTime),/缺口 120 词/)
+})
+
+test('missed days reduce remaining capacity while a Monday resets only weekly progress',()=>{
+  const state=studied(4)
+  assert.match(render(state,'2026-12-27'),/本周新词<\/span><b>4 \/ 14/)
+  assert.match(render(state,'2026-12-27'),/缺口 26 词/)
+  assert.match(render(state,'2026-12-28'),/本周新词<\/span><b>0 \/ 70/)
+  assert.match(render(state,'2026-12-28'),/缺口 36 词/)
+  assert.equal(dailyTarget(state,deck,'2026-12-28'),10)
+  assert.equal(dailyTarget({...state,plan:{...capped,dailyCap:20}},deck,'2026-12-28'),15)
+})
+
+test('lowering the cap after overachieving today leaves full capacity tomorrow',()=>{
+  const state=studied(15)
+  assert.equal(dailyTarget(state,deck,today),0)
+  assert.match(render(state),/缺口 15 词/)
+  assert.equal(dailyTarget(state,deck,'2026-12-27'),10)
+  const complete=studied(deck.length)
+  assert.equal(dailyTarget(complete,deck,today),0)
+  assert.doesNotMatch(render(complete),/缺口|NaN|Infinity/)
 })

@@ -1,9 +1,10 @@
+import {freshExtras,restoreExtras} from './continuity.js'
 import {normalizePlan} from './plan.js'
 export function day(offset=0,now=new Date()){
   const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+offset)
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 }
-export const initial=()=>({version:2,cards:{},daily:{},books:[],goal:20,xp:0,errors:{},wrongDays:{},theme:'light',accent:'GB',plan:null,unlocked:0,bookmarks:[]})
+export const initial=()=>({...freshExtras(),version:3,cards:{},daily:{},books:[],goal:20,xp:0,errors:{},wrongDays:{},theme:'light',accent:'GB',plan:null,unlocked:0,bookmarks:[]})
 const ladder=[1,2,4,7,15,30]
 export function schedule(card={},rating,now=new Date()){
   if(![1,2,3].includes(rating))throw Error('请选择记忆程度')
@@ -32,10 +33,10 @@ export function requeue(session,w,rating){
     arr.splice(Math.max(i+2,Math.ceil((arr.length+i+1)/2)),0,w)
   }else arr.splice(i+2,0,w)
 }
-export function updateGoal(s,n){
+export function updateGoal(s,n,date=day()){
   if(!Number.isInteger(n)||n<1||n>100)throw Error('请输入 1 到 100 之间的整数')
   s.goal=n
-  const log=s.daily[day()]
+  const log=s.daily[date]
   if(log&&log.list.length>=n&&!log.done){log.done=true;s.xp+=20}
 }
 export function streak(s){
@@ -45,8 +46,10 @@ export function streak(s){
 }
 export const id=w=>w.word.trim().toLowerCase()
 export const safeWord=x=>typeof x==='string'&&/^[a-zA-Z][a-zA-Z’' -]{0,70}$/.test(x)&&!Object.hasOwn(Object.prototype,x.toLowerCase())
-export function learn(s,w,rating){
-  const k=id(w),today=day(),prev=s.cards[k]
+export function learn(s,w,rating,mode='read',now=new Date()){
+  const k=id(w),today=day(0,now),prev=s.cards[k]
+  const next=plan(prev,rating,now)
+  if(!['read','listen','write'].includes(mode))throw Error('未知练习类型')
   const log=s.daily[today]??={list:[],done:false,newWords:[]}
   log.newWords??=[]
   if(!prev&&!log.newWords.includes(k))log.newWords.push(k)
@@ -57,9 +60,11 @@ export function learn(s,w,rating){
   }else if(rating===1){
     delete s.errors[k]
     if(!log.list.includes(k)){log.list.push(k);s.xp+=10}
-    updateGoal(s,s.goal)
+    updateGoal(s,s.goal,today)
   }
-  s.cards[k]=plan(prev,rating)
+  s.cards[k]=next
+  s.history.push({word:k,day:today,at:now.getTime(),rating,mode,due:next.due})
+  if(s.retests[k]<=now.getTime())delete s.retests[k]
 }
 export function optionsFor(pool,kind){
   const seen=new Set()
@@ -87,8 +92,8 @@ function csv(text){
   return rows
 }
 const clean=v=>typeof v==='string'?v.trim().slice(0,600):''
-export function parseBook(text,name='words.txt'){
-  if(text.length>3000000)throw Error('单次导入请控制在 3 MB 内')
+export function parseBook(text,name='words.txt',stored=false){
+  if(!stored&&text.length>3000000)throw Error('单次导入请控制在 3 MB 内')
   text=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim()
   let rows
   if(/\.json$/i.test(name)){
@@ -121,7 +126,7 @@ export function parseBook(text,name='words.txt'){
   return [...out.values()]
 }
 export function restore(obj){
-  if(!obj||![1,2].includes(obj.version)||!Array.isArray(obj.books)||!Number.isInteger(obj.goal)||obj.goal<1||obj.goal>100||!Number.isSafeInteger(obj.xp)||obj.xp<0)throw Error('备份版本或格式不正确')
+  if(!obj||![1,2,3].includes(obj.version)||!Array.isArray(obj.books)||!Number.isInteger(obj.goal)||obj.goal<1||obj.goal>100||!Number.isSafeInteger(obj.xp)||obj.xp<0)throw Error('备份版本或格式不正确')
   const result=initial()
   result.goal=obj.goal;result.xp=obj.xp
   result.plan=normalizePlan(obj.plan)
@@ -137,6 +142,11 @@ export function restore(obj){
   }
   const list=v=>Array.isArray(v)&&v.every(safeWord)
   function check(ok){if(!ok)throw Error('学习记录损坏，未覆盖当前进度')}
+  for(const group of [obj.cards,obj.daily,obj.errors,obj.wrongDays])check(group&&typeof group==='object'&&!Array.isArray(group))
+  if(obj.version===3){
+    check(list(obj.bookmarks)&&Number.isSafeInteger(obj.unlocked)&&obj.unlocked>=0&&obj.unlocked<120)
+    check(['dark','light'].includes(obj.theme)&&['US','GB'].includes(obj.accent))
+  }
   for(const [k,v] of Object.entries(obj.cards)){
     check(safeWord(k)&&date(v.last)&&date(v.due)&&Number.isFinite(v.ease)&&[1,2,3,4].includes(v.rating)&&[v.reps,v.interval].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=365000))
     check(legacy||v.rating!==4)
@@ -144,15 +154,31 @@ export function restore(obj){
       rating:legacy?(v.rating===1?3:1):v.rating,priority:legacy?(v.rating===1?2:0):([1,2].includes(v.priority)?v.priority:0),
       mastered:v.mastered===true||(legacy?v.rating>1:v.rating===1)}
   }
+  function normalized(words){
+    const keys=words.map(w=>w.trim().toLowerCase())
+    const distinct=[...new Set(keys)]
+    check(obj.version!==3||distinct.length===words.length)
+    return distinct
+  }
   const prior=new Set()
   for(const [k,v] of Object.entries(obj.daily).sort(([a],[b])=>a.localeCompare(b))){
     check(date(k)&&list(v.list)&&typeof v.done==='boolean'&&(v.newWords==null||list(v.newWords)))
-    const newWords=v.newWords??v.list.filter(w=>!prior.has(w))
-    v.list.forEach(w=>prior.add(w))
-    result.daily[k]={list:v.list,done:v.done,newWords}
+    const credited=normalized(v.list)
+    const newWords=v.newWords?normalized(v.newWords):credited.filter(w=>!prior.has(w))
+    credited.forEach(w=>{
+      prior.add(w)
+      if(legacy&&result.cards[w])result.cards[w].mastered=true
+    })
+    result.daily[k]={list:credited,done:v.done,newWords}
   }
   for(const [k,v] of Object.entries(obj.errors)){check(safeWord(k)&&Number.isSafeInteger(v)&&v>=0);result.errors[k]=v}
-  for(const [k,v] of Object.entries(obj.wrongDays)){check(date(k)&&list(v));result.wrongDays[k]=v}
-  result.books=obj.books.map(b=>({name:clean(b.name),words:parseBook(JSON.stringify(b.words),'book.json')}))
+  for(const [k,v] of Object.entries(obj.wrongDays)){check(date(k)&&list(v));result.wrongDays[k]=normalized(v)}
+  result.books=obj.books.map(b=>{
+    check(b&&Array.isArray(b.words)&&typeof b.name==='string'&&b.name.length<=600)
+    const words=parseBook(JSON.stringify(b.words),'book.json',true)
+    check(words.length===b.words.length)
+    return {name:clean(b.name),words}
+  })
+  Object.assign(result,restoreExtras(obj,safeWord,date))
   return result
 }
