@@ -1,15 +1,42 @@
+import {normalizePlan} from './plan.js'
 export function day(offset=0,now=new Date()){
   const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+offset)
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 }
-export const initial=()=>({version:1,cards:{},daily:{},books:[],goal:8,xp:0,errors:{},wrongDays:{},theme:'light',accent:'GB'})
+export const initial=()=>({version:2,cards:{},daily:{},books:[],goal:20,xp:0,errors:{},wrongDays:{},theme:'light',accent:'GB',plan:null,unlocked:0,bookmarks:[]})
+const ladder=[1,2,4,7,15,30]
 export function schedule(card={},rating,now=new Date()){
-  const q=[0,1,3,4,5][rating]
-  if(!q) throw Error('请选择掌握程度')
-  const reps=q>=3?(card.reps||0)+1:0
-  const interval=reps<=1?1:reps===2?6:Math.round((card.ease||2.5)*card.interval)
-  const ease=Math.max(1.3,(card.ease||2.5)+.1-(5-q)*(.08+(5-q)*.02))
-  return {ease:+ease.toFixed(2),interval,due:day(interval,now),reps,last:day(0,now),rating}
+  if(![1,2,3].includes(rating))throw Error('请选择记忆程度')
+  const last=day(0,now), repeat=card.last===last
+  if(repeat&&card.rating===1&&rating===1)return {...card}
+  const carry=repeat&&card.priority>0
+  const priority=rating===3?2:rating===2?1:carry?card.priority:0
+  const reps=rating===1?(carry?1:(card.reps||0)+1):0
+  const ease=Math.min(2.7,Math.max(1.3,(card.ease||2.5)+(rating===1?(carry?0:.05):rating===2?-.15:-.35)))
+  const interval=rating===3?0:rating===2?1:ladder[reps-1]??Math.min(365,Math.round(Math.max(30,card.interval||30)*ease))
+  return {last,interval,due:day(interval,now),priority,reps,rating,ease:+ease.toFixed(2),mastered:!!card.mastered||rating===1}
+}
+export const plan=schedule
+export function reviewQueue(cards,deck,now=day()){
+  return deck.filter(w=>cards[id(w)]?.due<=now).sort((a,b)=>{
+    const x=cards[id(a)],y=cards[id(b)]
+    return (y.priority||0)-(x.priority||0)||x.due.localeCompare(y.due)
+  })
+}
+export function requeue(session,w,rating){
+  if(rating===1)return
+  const {arr,i,fuzzy}=session
+  if(rating===2){
+    if(fuzzy.has(id(w)))return
+    fuzzy.add(id(w))
+    arr.splice(Math.max(i+2,Math.ceil((arr.length+i+1)/2)),0,w)
+  }else arr.splice(i+2,0,w)
+}
+export function updateGoal(s,n){
+  if(!Number.isInteger(n)||n<1||n>100)throw Error('请输入 1 到 100 之间的整数')
+  s.goal=n
+  const log=s.daily[day()]
+  if(log&&log.list.length>=n&&!log.done){log.done=true;s.xp+=20}
 }
 export function streak(s){
   let n=0,off=s.daily[day()]?.done?0:1
@@ -20,25 +47,19 @@ export const id=w=>w.word.trim().toLowerCase()
 export const safeWord=x=>typeof x==='string'&&/^[a-zA-Z][a-zA-Z’' -]{0,70}$/.test(x)&&!Object.hasOwn(Object.prototype,x.toLowerCase())
 export function learn(s,w,rating){
   const k=id(w),today=day(),prev=s.cards[k]
-  const log=s.daily[today]??={list:[],done:false}
-  if(rating===1){
+  const log=s.daily[today]??={list:[],done:false,newWords:[]}
+  log.newWords??=[]
+  if(!prev&&!log.newWords.includes(k))log.newWords.push(k)
+  if(rating===3){
     s.errors[k]=(s.errors[k]||0)+1
     const list=s.wrongDays[today]??=[]
     if(!list.includes(k))list.push(k)
-  } else {
+  }else if(rating===1){
     delete s.errors[k]
     if(!log.list.includes(k)){log.list.push(k);s.xp+=10}
-    if(log.list.length>=s.goal&&!log.done){log.done=true;s.xp+=20}
+    updateGoal(s,s.goal)
   }
   s.cards[k]=plan(prev,rating)
-}
-export function plan(prev,rating){
-  const today=day()
-  if(prev?.last===today&&prev.rating!==1&&rating!==1)return prev
-  const next=schedule(prev,rating)
-  next.mastered=!!(prev?.mastered||prev?.rating>1||rating>1)
-  if(prev?.last===today&&prev.rating===1)next.ease=prev.ease
-  return next
 }
 export function optionsFor(pool,kind){
   const seen=new Set()
@@ -100,23 +121,37 @@ export function parseBook(text,name='words.txt'){
   return [...out.values()]
 }
 export function restore(obj){
-  if(!obj||obj.version!==1||!Array.isArray(obj.books)||!Number.isInteger(obj.goal)||obj.goal<1||obj.goal>100||!Number.isSafeInteger(obj.xp)||obj.xp<0)throw Error('备份版本或格式不正确')
+  if(!obj||![1,2].includes(obj.version)||!Array.isArray(obj.books)||!Number.isInteger(obj.goal)||obj.goal<1||obj.goal>100||!Number.isSafeInteger(obj.xp)||obj.xp<0)throw Error('备份版本或格式不正确')
   const result=initial()
   result.goal=obj.goal;result.xp=obj.xp
+  result.plan=normalizePlan(obj.plan)
+  if(Number.isSafeInteger(obj.unlocked)&&obj.unlocked>=0)result.unlocked=obj.unlocked
+  if(Array.isArray(obj.bookmarks))result.bookmarks=[...new Set(obj.bookmarks.filter(safeWord))]
+  const legacy=obj.version===1
   if(obj.theme==='dark')result.theme='dark'
   if(obj.accent==='US')result.accent='US'
-  const date=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)
+  const date=v=>{
+    if(typeof v!=='string'||!/^\d{4}-\d\d-\d\d$/.test(v))return false
+    const d=new Date(v+'T00:00:00Z')
+    return Number.isFinite(+d)&&d.toISOString().slice(0,10)===v
+  }
   const list=v=>Array.isArray(v)&&v.every(safeWord)
   function check(ok){if(!ok)throw Error('学习记录损坏，未覆盖当前进度')}
   for(const [k,v] of Object.entries(obj.cards)){
     check(safeWord(k)&&date(v.last)&&date(v.due)&&Number.isFinite(v.ease)&&[1,2,3,4].includes(v.rating)&&[v.reps,v.interval].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=365000))
-    result.cards[k]={last:v.last,due:v.due,ease:v.ease,reps:v.reps,interval:v.interval,rating:v.rating,mastered:v.mastered===true||v.rating>1}
+    check(legacy||v.rating!==4)
+    result.cards[k]={last:v.last,due:v.due,ease:v.ease,reps:v.reps,interval:v.interval,
+      rating:legacy?(v.rating===1?3:1):v.rating,priority:legacy?(v.rating===1?2:0):([1,2].includes(v.priority)?v.priority:0),
+      mastered:v.mastered===true||(legacy?v.rating>1:v.rating===1)}
   }
-  for(const [k,v] of Object.entries(obj.daily)){
-    check(date(k)&&list(v.list)&&typeof v.done==='boolean')
-    result.daily[k]={list:v.list,done:v.done}
+  const prior=new Set()
+  for(const [k,v] of Object.entries(obj.daily).sort(([a],[b])=>a.localeCompare(b))){
+    check(date(k)&&list(v.list)&&typeof v.done==='boolean'&&(v.newWords==null||list(v.newWords)))
+    const newWords=v.newWords??v.list.filter(w=>!prior.has(w))
+    v.list.forEach(w=>prior.add(w))
+    result.daily[k]={list:v.list,done:v.done,newWords}
   }
-  for(const [k,v] of Object.entries(obj.errors)){check(safeWord(k)&&Number.isSafeInteger(v));result.errors[k]=v}
+  for(const [k,v] of Object.entries(obj.errors)){check(safeWord(k)&&Number.isSafeInteger(v)&&v>=0);result.errors[k]=v}
   for(const [k,v] of Object.entries(obj.wrongDays)){check(date(k)&&list(v));result.wrongDays[k]=v}
   result.books=obj.books.map(b=>({name:clean(b.name),words:parseBook(JSON.stringify(b.words),'book.json')}))
   return result

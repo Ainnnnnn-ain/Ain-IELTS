@@ -2,11 +2,12 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import json, sys, tempfile
+from datetime import date, timedelta
 base = sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:4173/'
 root=Path(__file__).resolve().parents[1]
 errors=[]
 def see(page):
-    page.set_default_timeout(4000)
+    page.set_default_timeout(10000)
     page.on('pageerror',lambda e: errors.append(str(e)))
     page.on('console',lambda m:errors.append(m.text[:120]) if m.type=='error' else None)
     page.add_init_script("window.plays = [];window.addEventListener('ainplay',e=>plays.push(e.detail))")
@@ -19,7 +20,7 @@ def state():
     return page.evaluate("JSON.parse(localStorage.getItem('ain.study.1'))")
 def width():
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(page.viewport_size,page.locator('main').inner_text()[:60])
-def grade(n=3):
+def grade(n=1):
     page.keyboard.press('Space')
     page.keyboard.press(str(n))
 with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
@@ -29,8 +30,34 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     page.goto(base,wait_until='networkidle')
     print('shell',page.title())
     page.locator('.hero').wait_for()
-    do('unit:1')
+    assert page.locator('.sp-stats dd').all_text_contents()==['3080','0','0','3080']
+    do('plan')
+    exam=(date.fromisoformat(page.locator('input[name=examDate]').get_attribute('min'))+timedelta(days=60)).isoformat()
+    page.select_option('.sp-fields [name=score]','7.5')
+    page.select_option('.sp-fields [name=stage]',index=1)
+    page.fill('input[name=examDate]',exam)
+    assert '52 词' in page.locator('.sp-suggest').inner_text()
+    page.check('.sp-check input')
+    page.click('.sp-save [type=submit]')
+    assert state()['goal']==52 and state()['plan']['score']==7.5
+    assert '60 天' in page.locator('.sp-goal').inner_text()
+    do('goal')
+    page.fill('#customGoal input','101')
+    page.click('#customGoal button')
+    assert state()['goal']==52
+    page.fill('#customGoal input','73')
+    page.click('#customGoal button')
+    assert state()['goal']==73
+    for n in [30,50,80,100,20]:
+        do('goal');do('setgoal:'+str(n));assert state()['goal']==n
+    do('map')
+    last=page.locator('#chapter option').count()-1
+    page.select_option('#chapter',str(last));width()
+    assert page.locator('[data-do="unit:119"]').count()==1
+    do('mappage:0');do('unit:1')
     assert '解锁' in page.locator('#toast').inner_text()
+    do('home')
+    print('PASS countdown, plan, custom and preset goals, chapter navigation')
     do('start')
     assert page.locator('.flash h1').inner_text()=='sustain'
     for j,act in enumerate(['sound:GB','sound:US','slow']):
@@ -41,20 +68,46 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     assert page.locator('.dict a').count()==2
     do('sentence')
     page.wait_for_function('plays.length===4')
-    do('rate:1')
+    assert page.locator('.grade').count()==3
+    assert '预计' in page.locator('.study').inner_text()
+    do('synonym:0')
+    assert '维持' in page.locator('.related').inner_text()
+    do('saveword:0')
+    assert state()['bookmarks']==['maintain']
+    page.keyboard.press('3')
     assert state()['errors']['sustain']==1
-    for _ in range(7):grade()
-    assert '错词回炉' in page.locator('main').inner_text()
+    grade(2)
+    assert page.locator('.flash h1').inner_text()=='sustain'
+    assert '本轮回炉' in page.locator('main').inner_text()
     grade()
+    rest=[]
+    for _ in range(45):
+        if page.locator('.finish').count():break
+        rest.append(page.locator('.flash h1').inner_text())
+        grade()
+    assert rest.index('habitat')>=10
+    assert state()['cards']['habitat']['priority']==1
     assert '第 2 关已解锁' in page.locator('.finish').inner_text()
-    assert state()['xp']==130 and not state()['errors']
+    assert state()['xp']==300 and not state()['errors']
     do('map');do('unit:0')
     do('flip')
-    assert '1 天后' in page.locator('[data-do="rate:3"]').inner_text()
-    do('rate:1');do('home');do('unit:1')
+    assert '1 天后' in page.locator('[data-do="rate:1"]').inner_text()
+    do('rate:3');do('home');do('unit:1')
     assert '住宿与预订' in page.locator('main').inner_text()
+    do('home');do('start')
+    assert '到期与错词回顾' in page.locator('main').inner_text()
+    assert page.locator('.flash h1').inner_text()=='sustain'
     do('home');do('errors');do('retry');grade()
     assert not state()['errors']
+    do('library');do('saved')
+    assert page.locator('.flash h1').inner_text()=='maintain'
+    do('library');page.fill('#searchWord','sustain');do('result:0')
+    do('synonym:0');do('jump:0')
+    assert page.locator('.flash h1').inner_text()=='maintain'
+    do('library');page.fill('#searchWord','biodiversity');do('result:0')
+    assert page.locator('.flash h1').inner_text()=='biodiversity'
+    before=page.evaluate('plays.length');do('sound:GB')
+    page.wait_for_function('n=>plays.length>n',arg=before)
     print('PASS lock, audio, flip, retry, today, unlock permanence, SM-2')
     do('games')
     for kind in ['pair','syn']:
@@ -77,7 +130,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     assert '练习完成' in page.locator('main').inner_text()
     print('PASS listen, cloze, synonym match, Chinese match')
     do('library')
-    for name,data in [('one.csv','word,zh\nlighthouse,灯塔'),('two.txt','coast 海岸'),('three.json','[{"word":"otter","zh":"水獭"}]')]:
+    for name,data in [('one.csv','word,zh\nlighthouse,灯塔'),('two.txt','tideland 潮滩'),('three.json','[{"word":"otter","zh":"水獭"}]')]:
         page.set_input_files('#upload',dict(name=name,mimeType='text/plain',buffer=data.encode()))
         page.get_by_text(name,exact=False).first.wait_for()
     assert len(state()['books'])==3
@@ -126,12 +179,60 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
         for action in ['home','start','flip','map','games','play:pair','library','speaking','writing','generate']:
             do(action);width()
         do('api');width();ac('close')
+        do('home');do('plan');width()
+        page.click('.sp-edit [aria-label="关闭计划"]')
+        do('map');page.select_option('#chapter','9');width()
     print('PASS theme + 11 viewports')
+    do('home');do('goal');do('setgoal:100')
+    page.reload(wait_until='networkidle')
+    assert state()['plan']['examDate']==exam and state()['goal']==100
     page.evaluate("navigator.serviceWorker.ready.then(()=>true)")
     page.context.set_offline(True)
     page.reload(wait_until='networkidle');do('start');do('sound:GB')
     page.wait_for_function('plays.length>0')
     print('PASS offline reload and pronunciation')
+    page.close()
+    page=browser.new_page(viewport={'width':360,'height':760})
+    see(page)
+    page.goto(base,wait_until='networkidle')
+    do('plan')
+    today=date.fromisoformat(page.locator('input[name=examDate]').get_attribute('min'))
+    key=today.isoformat()
+    past=(today-timedelta(days=1)).isoformat()
+    future=(today+timedelta(days=1)).isoformat()
+    original='sustain habitat species scarce conserve adapt erosion restore'.split()
+    legacy={'version':1,'goal':8,'xp':130,'books':[],'errors':{},'wrongDays':{},
+            'daily':{past:{'list':original,'done':True}},
+            'cards':{w:dict(last=past,due=future,interval=2,reps=1,ease=2.5,rating=4) for w in original}}
+    page.evaluate("(x)=>localStorage.setItem('ain.study.1',JSON.stringify(x))",legacy)
+    page.reload(wait_until='networkidle')
+    do('unit:1')
+    assert page.locator('.flash h1').inner_text()=='accommodation'
+    grade()
+    assert state()['unlocked']>=1 and state()['version']==2 and state()['xp']==140
+    assert all(state()['cards'][w]['mastered'] for w in original)
+    do('home');do('goal');do('setgoal:100')
+    partial=state()
+    names=['word'+chr(97+i//26)+chr(97+i%26) for i in range(98)]
+    partial['books']=[{'name':'Daily','words':[dict(word=w,zh='练习') for w in names]}]
+    partial['daily'][key]['list']+=names
+    partial['daily'][key]['newWords']+=names
+    partial['cards'].update({w:dict(partial['cards']['accommodation']) for w in names})
+    partial['xp']+=980
+    for i,w in enumerate(original[:2]):
+        partial['cards'][w].update(due=key,priority=i,rating=i+1)
+    page.evaluate("(x)=>localStorage.setItem('ain.study.1',JSON.stringify(x))",partial)
+    page.reload(wait_until='networkidle')
+    assert page.locator('.daily strong').inner_text()=='99'
+    do('start')
+    assert page.locator('.flash h1').inner_text()=='habitat'
+    grade()
+    assert page.locator('.flash h1').inner_text()=='sustain'
+    assert state()['daily'][key]['done'] and state()['xp']==1150
+    do('home');width()
+    assert page.locator('.target [role=progressbar]').get_attribute('aria-valuenow')=='100'
+    assert page.locator('.streak strong').inner_text()=='2'
+    print('PASS v1 progress, next-day priority, 100-word check-in, XP and streak')
     page.close()
     page=browser.new_page(viewport={'width':390,'height':840})
     see(page)
@@ -142,7 +243,11 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     grade()
     assert state()['xp']==10
     do('speaking');ac('p3');width()
-    print('PASS file-only offline preview')
+    do('library');page.fill('#searchWord','inspiration');do('result:0')
+    assert page.locator('.flash h1').inner_text()=='inspiration'
+    before=page.evaluate('plays.length');do('sound:US')
+    page.wait_for_function('n=>plays.length>n',arg=before)
+    print('PASS file-only offline preview, including last audio segment')
     browser.close()
     assert not errors,errors
     print('PASS no page or console errors')

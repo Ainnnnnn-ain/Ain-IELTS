@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto'
 
 const root = fileURLToPath(new URL('./', import.meta.url))
 export const assets = [
-  'index.html', 'app.js', 'study.js', 'words.js', 'art.js', 'audio.js', 'coach.js',
+  'index.html', 'app.js', 'study.js', 'plan.js', 'plan.css', 'words.js', 'art.js', 'audio.js', 'coach.js',
   'style.css', 'coach.css', 'valley.svg', 'icon.svg', 'icon-192.png', 'icon-512.png',
   'voice-gb.mp3', 'voice-us.mp3', 'manifest.webmanifest', 'sw.js'
 ]

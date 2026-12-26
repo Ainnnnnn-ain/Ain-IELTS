@@ -108,8 +108,9 @@ kbd{font:500 12px Arial;border:1px solid #ffffff80;padding:3px 5px;border-radius
 .context{padding:19px;text-align:left;background:var(--bg);border-radius:14px;font-size:16px}
 .context button{float:right;padding:3px 0 0 12px}.context p{font-size:14px;margin-top:7px;color:var(--muted)}
 .grades{gap:10px;margin-top:15px}.grade{flex:1;padding:14px 0;background:var(--card);border:1px solid var(--line);border-radius:14px}
-.grade small{display:block;margin-top:4px}.grade:first-child b,.oops{color:#de624b}
-.grade:nth-child(2) b{color:#b67a16}.grade:nth-child(3) b{color:var(--accent)}.grade:last-child b{color:#4985d6}
+.grade small{display:block;margin-top:4px}.grade:first-child b{color:var(--accent)}.grade:last-child b,.oops{color:#c24437}
+.grade:nth-child(2) b{color:#925e0a}
+[data-theme=dark] .grade:nth-child(2) b{color:#f4c267}[data-theme=dark] .grade:last-child b,[data-theme=dark] .oops{color:#ff9588}
 .grade:hover,.answer:hover,.answer.chosen{border-color:var(--accent);background:var(--soft)}
 .finish{padding:50px 20px}.finish .islet{margin:0 auto 15px;width:128px}
 .finish p,.quiz p{margin:15px 0 24px;color:var(--muted)}
@@ -176,3 +177,32 @@ h1{font-size:27px}h2{font-size:17px}
 @media(max-width:374px){.hero:before{right:-8%;background-position:center,81% center}.heroBody{padding-left:4%}.hero .btn{padding:10px 15px}.node b{font-size:11px}.islet{width:65px}.dashboard .box{padding:14px}}
 .badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:5px 9px;border-radius:12px;color:var(--muted);background:var(--bg);margin-top:6px}
 .badge.earned{background:#ffedbb;color:#834a00}
+
+.maptools,.goalset,.syns,#customGoal,.lookup{display:flex;align-items:center;gap:8px}
+.maptools{margin:0 0 20px}
+.maptools select,#searchWord,#customGoal input{background:var(--card);border:1px solid var(--line);border-radius:12px;min-width:0;padding:10px 12px}
+.maptools select{font-size:14px;max-width:64%;font-weight:600}
+.maptools .chip{padding:11px}.maptools .chip:disabled{opacity:.38}
+.maptools .textbtn{white-space:nowrap;margin-left:auto}
+.syns,.goalset{flex-wrap:wrap;margin:7px 0}
+.synlink{display:inline-flex;align-items:center;max-width:100%;text-align:left;gap:2px;font-size:14px;font-weight:600;color:var(--accent);background:var(--soft);padding:5px 10px;border-radius:10px}
+.synlink:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+.detail>div,.lookup>*{min-width:0;overflow-wrap:anywhere}
+.related,dialog h2{overflow-wrap:anywhere}
+.related{margin-top:12px}
+.related h3{margin:6px 0}
+.related .actions{margin-top:20px}
+#searchWord{width:100%;margin:12px 0 8px;background:var(--bg);font-size:16px}
+.lookup{width:100%;padding:10px;justify-content:space-between;text-align:left;border-bottom:1px solid var(--line)}
+.lookup:hover{color:var(--accent);background:var(--soft)}
+.goalset .btn{flex:1 0 auto;font-size:14px;padding:10px}
+#customGoal{align-items:flex-end;margin-top:20px}
+#customGoal label{min-width:0;flex:1;font-size:13px;color:var(--muted)}
+#customGoal input{display:block;width:100%;margin-top:6px;color:var(--ink);font-size:16px;padding:9px 12px}
+@media(max-width:540px){
+  .maptools{gap:5px}
+  .maptools select{flex:1;padding:10px 5px;font-size:12px}
+  .maptools .chip{padding:10px 7px}
+  .maptools .textbtn{font-size:12px}
+  .synlink{padding:7px 10px}
+}

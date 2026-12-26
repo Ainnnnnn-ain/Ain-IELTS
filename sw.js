@@ -4,7 +4,7 @@ const scope = self.registration.scope
 const prefix = 'ain-ielts:'+scope+':'
 const name = prefix+revision
 const core = [
-  'index.html', 'app.js', 'study.js', 'words.js', 'art.js', 'audio.js', 'coach.js',
+  'index.html', 'app.js', 'study.js', 'plan.js', 'plan.css', 'words.js', 'art.js', 'audio.js', 'coach.js',
   'style.css', 'coach.css', 'valley.svg', 'icon.svg', 'icon-192.png', 'icon-512.png',
   'voice-gb.mp3', 'voice-us.mp3', 'manifest.webmanifest', 'materials/index.json'
 ]
