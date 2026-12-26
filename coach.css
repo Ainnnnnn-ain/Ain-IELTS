@@ -1,0 +1,121 @@
+/* The coach shares the study shell's palette and keeps all layout rules scoped. */
+.ac {
+  color:var(--ink);
+  font:inherit;
+  font-size:15px;
+  line-height:1.6;
+  overflow-wrap:anywhere;
+  --ac-gold:#ffedbc;
+  --ac-shadow:0 4px 14px #203f3805;
+}
+.ac * { box-sizing:border-box }
+.ac [hidden] { display:none!important }
+.ac :is(h1,h2,h3,p,ul) { margin:0; color:inherit }
+.ac h1 { font-size:clamp(26px,3.1vw,36px); line-height:1.32; letter-spacing:-.04em; font-weight:780 }
+.ac h2 { font-size:21px; line-height:1.45; letter-spacing:-.02em; font-weight:720 }
+.ac h3 { font-size:15px; line-height:1.5; margin-bottom:6px }
+.ac p + p { margin-top:9px }
+.ac :is(button,select,summary) { cursor:pointer }
+.ac button { display:inline-flex; gap:7px; align-items:center; justify-content:center; font:inherit; font-size:14px; font-weight:650 }
+.ac button svg { flex-shrink:0 }
+.ac :is(button,select,summary):focus-visible { outline:3px solid var(--accent); outline-offset:3px }
+.ac :is(.ac-link,.ac-icon,.ac-tab,.ac-source) { background:transparent; border:0; color:var(--accent); padding:6px 0; min-height:36px }
+.ac :is(.ac-link,.ac-icon):hover { opacity:.75 }
+.ac .ac-icon { width:36px; border-radius:50%; background:var(--bg) }
+.ac .ac-source { color:var(--accent); border:1px solid var(--line); padding:8px 14px; background:var(--card); border-radius:32px; font-size:13px }
+.ac .ac-source:hover { border-color:var(--accent) }
+.ac-kicker { color:var(--accent); font-size:11px; font-weight:800; letter-spacing:.17em; margin-bottom:5px }
+.ac-head { margin-bottom:26px }
+.ac-row,.ac-toolbar,.ac-actions,.ac-edit,.ac-clock,.ac-busy {
+  display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap
+}
+.ac-toolbar { margin-bottom:18px }
+.ac-actions { justify-content:flex-start; margin-top:22px }
+.ac-tabs { display:inline-flex; flex-wrap:wrap; gap:3px; background:var(--card); padding:4px; border:1px solid var(--line); border-radius:16px }
+.ac .ac-tab { color:var(--muted); padding:7px 19px; border-radius:12px }
+.ac .ac-tab[aria-pressed=true] { color:var(--accent); background:var(--soft) }
+.ac-grid { display:grid; grid-template-columns:minmax(0,2.1fr) minmax(240px,1fr); gap:20px; align-items:start }
+.ac-lab { grid-template-columns:minmax(240px,1fr) minmax(0,2.1fr) }
+.ac-card,.ac-dialog {
+  min-width:0; border-radius:22px; background:var(--card); padding:clamp(20px,2.6vw,32px);
+  border:1px solid var(--line); box-shadow:var(--ac-shadow)
+}
+.ac-tint { background:var(--soft); border-color:transparent }
+.ac-tint h2 { margin:12px 0 }
+.ac-tint .ac-note { margin:16px 0 6px }
+.ac .ac-pill { font-size:12px; font-weight:700; padding:5px 11px; border-radius:24px; background:var(--soft); color:var(--accent) }
+.ac .ac-note, .ac small { font-size:13px; line-height:1.7; color:var(--muted) }
+.ac .ac-note { margin-top:10px }
+.ac .ac-question { font-size:clamp(22px,2.25vw,29px); line-height:1.4; margin:22px 0 }
+.ac .ac-en { font-size:17px; line-height:1.85; margin:14px 0 18px }
+.ac .ac-text { white-space:pre-wrap }
+.ac .ac-list { padding:0 0 0 19px; margin:14px 0 18px; list-style:disc }
+.ac .ac-list li { margin:8px 0 }
+.ac .ac-list li::marker { color:var(--accent) }
+.ac .ac-wave { height:96px; display:flex; gap:clamp(3px,.45vw,6px); align-items:center }
+.ac .ac-wave i { width:5px; background:var(--accent); border-radius:20px; max-width:3% }
+.ac .ac-wave i:nth-child(3n+1) { opacity:.5 }
+.ac .ac-wave i:nth-child(3n+2) { opacity:.8 }
+.ac-clock,.ac-busy { padding:10px 14px; font-size:14px; border-radius:14px; background:var(--soft); color:var(--accent); justify-content:flex-start }
+.ac-clock button,.ac-busy button { margin-left:auto }
+.ac-busy { position:sticky; top:12px; z-index:3; margin:12px 0 }
+.ac-timer { font-variant-numeric:tabular-nums }
+.ac label { display:block; font-size:14px; font-weight:650; margin:18px 0 12px }
+.ac .ac-card>label:first-child { margin-top:0 }
+.ac :is(textarea,input,select) {
+  display:block; width:100%; min-width:0; padding:13px 15px; margin-top:8px; color:var(--ink);
+  border:1px solid var(--line); border-radius:14px; font:inherit; font-size:16px; font-weight:400;
+  background:var(--bg); line-height:1.65; caret-color:var(--accent);
+}
+.ac textarea { resize:vertical }
+.ac textarea::placeholder, .ac input::placeholder { color:var(--muted) }
+.ac :is(textarea,input,select):focus { border-color:var(--accent); outline:3px solid var(--soft) }
+.ac .ac-inline { color:var(--muted); display:flex; align-items:center; gap:8px; margin:0; white-space:nowrap }
+.ac .ac-inline select { margin:0; font-size:14px; font-weight:700; width:auto; padding:8px 12px; background:var(--card) }
+.ac .ac-block, .ac details { border-top:1px solid var(--line); padding:15px 0 0; margin:15px 0 }
+.ac .ac-block { margin-bottom:18px }
+.ac summary { color:var(--accent); font-size:14px; font-weight:650 }
+.ac details p { margin:8px 0; font-size:15px }
+.ac .ac-results { margin-top:20px; scroll-margin-top:90px }
+.ac-scores,.ac-compare { margin:22px 0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.ac-scores>div,.ac-compare>div { background:var(--bg); padding:18px; border-radius:16px }
+.ac-scores h3,.ac-compare h3,.ac-edit strong { color:var(--accent) }
+.ac-scores p { font-size:14px }
+.ac-compare>div:last-child { background:var(--soft) }
+.ac-original { line-height:2; padding:10px 0 }
+.ac mark { background:var(--ac-gold); color:#503802; border-radius:4px; padding:1px 2px }
+.ac sup { padding-left:2px; font-weight:700; font-size:11px }
+.ac-edit { border-top:1px solid var(--line); padding:15px 0 }
+.ac-edit>div { flex:1 1 260px }
+.ac-edit .ac-note { margin-top:3px }
+.ac-chips { display:flex; gap:7px; flex-wrap:wrap; margin:22px 0 }
+.ac-chips span { padding:5px 11px; font-size:14px; font-weight:600; border-radius:12px; background:var(--card); color:var(--accent) }
+.ac-empty { text-align:center; display:grid; justify-items:center; align-content:center; min-height:270px }
+.ac-empty svg { color:var(--accent); width:62px; height:62px; background:var(--soft); padding:14px; border-radius:20px; margin:0 0 18px }
+.ac-dialog { position:fixed; inset:0; width:min(480px,94vw); max-height:90dvh; overflow:auto; margin:auto; box-shadow:0 14px 70px #122d2336; z-index:5 }
+.ac-dialog::backdrop { background:#10292061; backdrop-filter:blur(4px) }
+.ac-dialog label { margin:12px 0 }
+.ac-dialog :is(input,select) { margin-top:5px; padding:9px 12px }
+.ac-dialog .ac-error { color:#b34b36; font-size:14px }
+[data-theme=dark] .ac-error { color:#ffa78f }
+@media(max-width:850px) {
+  .ac-grid,.ac-lab { grid-template-columns:minmax(0,1fr); gap:14px }
+  .ac-wave { display:none!important }
+  .ac-empty { min-height:190px }
+}
+@media(max-width:570px) {
+  .ac-head { margin-bottom:18px }
+  .ac .ac-source { font-size:12px; padding:7px 10px; gap:5px }
+  .ac-toolbar { gap:6px; margin-bottom:14px }
+  .ac .ac-tab { font-size:13px; padding:6px 11px; min-height:33px }
+  .ac-tabs { padding:3px; gap:1px }
+  .ac-card { padding:18px; border-radius:18px }
+  .ac .ac-question { font-size:22px; margin:16px 0 }
+  .ac-actions { gap:8px }
+  .ac-actions .btn { font-size:14px; padding:11px 14px; flex:1 1 auto }
+  .ac .ac-inline { font-size:13px; gap:5px }
+  .ac .ac-inline select { padding:7px 8px }
+  .ac-clock { gap:7px; padding:7px 10px; font-size:13px }
+  .ac-scores,.ac-compare { grid-template-columns:minmax(0,1fr) }
+  .ac .ac-note { font-size:12.5px }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Ain IELTS · 雅思闯关",
+  "short_name": "Ain IELTS",
+  "description": "练习雅思高频词，复习错题，和 AI 一起练口语与写作。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#087963",
+  "background_color": "#f5f8f7",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
