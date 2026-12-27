@@ -1,0 +1,73 @@
+.j-invite,.j-tab,.j-pref label,.j-path,.j-modes,#j-form{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.j-invite{border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:16px;flex-wrap:wrap}
+.j-invite small,.j-chapter .row small{font:600 12px/1.6 system-ui;letter-spacing:.08em;color:var(--accent)}
+.j-invite h2{margin-top:5px}
+.j-layout{display:grid;grid-template-columns:minmax(270px,31%) minmax(0,1fr);align-items:start;gap:28px;margin-top:18px}
+.j-controls{padding:20px}
+.j-controls>.btn{width:100%;margin-top:16px}
+.j-controls>.textbtn{margin-block:6px}
+.j-modes button{flex:1;font-size:14px;min-height:42px;padding:8px}
+.j-stages,.j-list,.j-pref{display:grid;gap:12px}
+.j-stages{padding:13px 0;border-block:1px solid var(--line);gap:4px}
+.j-tab{border-radius:10px;padding:11px 9px}
+.j-tab.active,.j-tab:hover,.j-node.open:hover i,.j-medal{background:var(--soft);color:var(--accent)}
+.j-pref{margin:18px 0;font-size:14px}
+.j-pref select,#j-form input{background:var(--bg);color:var(--ink);padding:8px 13px;border:1px solid var(--line);border-radius:10px;min-width:0}
+.j-pref select{min-width:115px}
+.j-pref label:last-child{justify-content:flex-start}
+.j-pref input{width:17px;height:17px;accent-color:var(--accent)}
+.j-list>.row{margin-bottom:5px;gap:12px}
+.j-list>.row small{text-align:right}
+.j-chapter{padding:20px 28px}
+.j-chapter .row{margin-bottom:18px;gap:8px}
+.j-chapter h2{margin-top:5px}
+.j-emblem{color:var(--accent);font-size:13px}
+.j-path{position:relative;isolation:isolate;align-items:flex-start}
+.j-path:before{position:absolute;left:10%;right:10%;top:22px;border-top:2px solid var(--line);content:'';z-index:-1}
+.j-node{display:grid;flex:1;gap:5px;justify-items:center;font-size:14px;color:var(--muted);min-width:0}
+.j-node small{font-size:12px}
+.j-node i,.j-medal{display:grid;place-items:center;width:46px;height:46px;border:1px solid var(--line);border-radius:50%;background:var(--bg);font:600 15px Arial}
+.j-node.open{color:var(--accent)}
+.j-node.open i{background:var(--soft);border-color:var(--accent)}
+.j-node.passed i{background:var(--primary);color:var(--on-brand)}
+.j-node:last-child i{border-radius:35%}
+.j-node.open:hover i{transform:translateY(-2px)}
+.j-stars{color:var(--warm-ink);letter-spacing:.07em}
+.j-stars span{color:var(--muted)}
+.j-medal{height:72px;width:72px;margin:0 auto 24px;background:var(--soft)}
+.finish .j-stars{font-size:29px}
+.j-quiz .quiz>h2{font-size:23px;line-height:1.6;letter-spacing:0;margin:24px auto}
+.j-quiz .grades{position:static}
+#j-form input{flex:1;font-size:17px;padding:12px}
+.j-feedback{border-top:1px solid var(--line);margin-top:18px;padding-top:18px}
+.j-feedback mark{color:var(--error-ink);background:var(--error-bg);text-decoration:underline}
+@media(max-width:840px){
+ .j-layout{grid-template-columns:minmax(0,1fr);gap:20px}
+ .j-stages{grid-template-columns:1fr 1fr}
+ .j-tab{flex-direction:column;gap:4px;font-size:14px}
+ .j-chapter{padding:18px}
+ .j-node{font-size:12px}
+ .j-path{gap:3px}
+ .j-node i{width:37px;height:37px}
+ .j-path:before{top:18px}
+ .j-list .row h2{font-size:17px}
+ .j-stars{font-size:11px;letter-spacing:0}
+ .j-quiz .quiz>h2{font-size:19px}
+ .j-invite .btn{font-size:13px;padding:8px 12px}
+ .j-pref{margin-bottom:12px}
+}
+
+.j-chapter:nth-of-type(even) .j-path{flex-direction:row-reverse}
+.j-list{position:relative;isolation:isolate}
+.j-chapter{position:relative}
+.j-chapter:not(:last-child):after{content:"";position:absolute;right:12%;height:15px;bottom:-15px;border-left:2px solid var(--line);z-index:-1}
+.j-chapter:nth-of-type(even):after{right:auto;left:12%}
+.j-node.open.passed:hover i{background:var(--brand-hover);color:var(--on-brand)}
+.j-quiz .grade:disabled{opacity:.55;cursor:default}
+
+.j-context{margin-top:18px}
+.j-evidence{overflow-wrap:anywhere;text-align:left;padding-top:12px}
+.j-evidence .j-english{font:18px/1.65 Georgia,serif;background:var(--soft);color:var(--ink);padding:14px;border-radius:12px}
+.j-evidence p{margin:9px 0}
+.j-evidence summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--accent)}
+.j-evidence details{padding:10px 0;border-top:1px solid var(--line);margin-top:12px}

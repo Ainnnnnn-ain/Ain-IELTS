@@ -24,7 +24,7 @@ const server = createServer(async (req,res) => {
     let bytes = await readAsset(path)
     if (!bytes) return fail(404)
     res.setHeader('Content-Type', types[extname(path).toLowerCase()] || 'application/octet-stream')
-    if (path.startsWith('materials/') && path !== 'materials/index.json') {
+    if (path.startsWith('materials/') && path !== 'materials/index.json' && !/^materials\/(band_descriptors|synonyms_corpus|collocations_templates)\.json$/.test(path)) {
       const name = encodeURIComponent(path.slice(10)).replace(/['()*]/g, c => '%'+c.charCodeAt(0).toString(16))
       res.setHeader('Content-Disposition', "attachment; filename*=UTF-8''"+name)
     }

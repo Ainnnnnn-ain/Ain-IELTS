@@ -1,9 +1,13 @@
+import {wordEvidence,syncWeakness,weakWords} from './rag.js'
+import {journey} from './journey.js'
+import {reflowHint,calendarPage,protect,rebalance} from './calendar.js'
+import {bootReminder,openReminder} from './reminders.js'
 import {allocations,heldBack,saveRun,studyKey,undoKey,previewChanges,replaceProgress,currentWriting,importWriting} from './continuity.js'
 import {openInsights} from './insights.js'
 import {planCard,editPlan,dailyTarget} from './plan.js'
 import {words} from './words.js'
 import {initial,day,streak,id,learn,plan,reviewQueue,requeue,updateGoal,safeWord,optionsFor,parseBook,restore} from './study.js'
-import {icon,flame,island} from './art.js'
+import {icon,flame,island,owl} from './art.js'
 import {settings,coachProvider,renderCoach} from './coach.js'
 import {speak,stopSound} from './audio.js'
 const $=sel=>document.querySelector(sel), main=$('#main'), top=$('#top'), pop=$('#popup')
@@ -30,6 +34,7 @@ function adopt(raw){
   s=raw===null?initial():restore(obj)
   keepProgress(obj?.version===1)
   baseline=raw
+  syncWeakness(s)
   damaged=dirty=false
   warning.textContent=''
 }
@@ -119,6 +124,7 @@ function record(w,rating,mode='read'){
   const unit=unitIndex.get(id(w))??-1
   const first=unit>=0&&!complete(units[unit])
   learn(s,w,rating,mode)
+  syncWeakness(s)
   if(first&&complete(units[unit])){
     s.xp+=30
     if(unit===s.unlocked)s.unlocked=Math.min(units.length-1,unit+1)
@@ -141,14 +147,14 @@ const modesCN=['口语陪练','作文批改','智能出题']
 const games=[['listen','hear','听音辨义','听发音，选释义'],['pair','swap','英中速配','匹配单词与释义'],['syn','link','同义连线','识别阅读替换词'],['spell','edit','语境拼写','补全句中单词']]
 function header(){
   document.documentElement.dataset.theme=s.theme
-  const active=modes.includes(view)?'speaking':view==='game'?'games':view==='study'?'map':view
+  const active=['classic','challenge'].includes(view)?'map':modes.includes(view)?'speaking':view==='game'?'games':view==='study'?'map':view
   const title=navs.find(n=>n[0]===active)?.[2]||'单词训练'
   document.title=title+' · Ain IELTS'
-  top.innerHTML=`<div class="wrap bar">${button('home','<img src="icon.svg" alt="" width="38" height="38">Ain <em>IELTS</em>','brand')}
+  top.innerHTML=`<div class="wrap bar">${button('home',owl(true)+'Ain <em>IELTS</em>','brand')}
   <nav aria-label="主导航">${navs.map(([v,i,t])=>button(v,icon(i,18)+t,'navbtn '+(active===v?'sel':''))).join('')}</nav>
   <div class="tools">${button('api',icon('key',17)+esc(coachProvider()||'接入 AI'),'api')}${tool('theme',s.theme==='dark'?'sun':'moon','切换主题')}</div></div>`
 }
-const ctx=()=>({toast,speak:(...args)=>speak(...args).catch(()=>toast('此设备缺少英文语音，请安装系统英语语音包')),navigate:go,mistakes:s.wrongDays[day()]?.slice()||[]})
+const ctx=()=>({toast,study:()=>s,speak:(...args)=>speak(...args).catch(()=>toast('此设备缺少英文语音，请安装系统英语语音包')),navigate:go,mistakes:s.wrongDays[day()]?.slice()||[]})
 window.addEventListener('coachchange',header)
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e})
 function go(next='home'){
@@ -157,12 +163,14 @@ function go(next='home'){
   if(next==='home'&&window.history.state?.training)window.history.replaceState(null,'')
   pauseClock()
   dispose?.();dispose=null;stopSound();pop.close();pop.replaceChildren()
-  if(next==='map'&&view!=='map')mapPage=Math.floor(current()/10)
+  if(next==='classic'&&view!=='classic')mapPage=Math.floor(current()/10)
   view=next;session=game=null;header();window.scrollTo(0,0)
-  if(modes.includes(view)){
+  if(next==='map'||next==='challenge'){
+    dispose=journey(main,s,{go,persist,fresh,record,toast,evidence,references,open:next==='challenge'})
+  }else if(modes.includes(view)){
     main.innerHTML=`<div class="tabs">${modes.map((m,i)=>button(m,modesCN[i],'navbtn '+(view===m?'sel':''))).join('')}</div><div id="coach"></div>`
     dispose=renderCoach($('#coach'),view,ctx())
-  }else main.innerHTML=({home,map,games:practice,library,errors:mistakes}[view]||home)()
+  }else main.innerHTML=({home,classic:map,profile:()=>calendarPage(s,day(),day().slice(0,4)),games:practice,library,errors:mistakes}[view]||home)()
 }
 function trail(){
   try{
@@ -177,18 +185,18 @@ function home(){
   const err=errors().length
   const reviews=due().length
   const delayed=Object.values(s.retests).filter(t=>t<=Date.now()).length
-  const titles={main:'闯关',cards:'词卡',practice:'练习',short:'10 分钟'}
+  const titles={main:'经典词卡',cards:'词卡',practice:'练习',short:'10 分钟'}
   const slot=s.lastRun,r=s.runs[slot]
   const hint=r?titles[slot]+' · '+(r.i+1)+' / '+r.ids.length+(slot==='practice'?' 题':' · '+r.ids[r.i]):''
   const overdue=reviewQueue(s.cards,deck()).some(w=>s.cards[id(w)].due<day())
   const other=Object.keys(s.runs).filter(k=>k!==slot&&k!=='short')
   const regular=r?button('start','按今日计划学'+icon('next',13),'textbtn'):''
   return `<div class="homeFlow"><div class="dashboard dailyLead"><div class="leftcol">
-    <section class="hero"><div class="heroBody">
+    <section class="hero">${owl()}<div class="heroBody">
     <div class="tag">${icon('flag',15)} 第 ${String(n+1).padStart(2,'0')} 关 <span>·</span> ${esc(a[0].skill)}</div>
     <h1>${esc(a[0].topic)}</h1>
     <div class="numbers">复习 <b>${reviews}</b><i></i> 新词 <b>${newCount}</b><i></i> 错词 <b>${err}</b></div>
-    <div class="studyPaths">${r?button('resume','继续上次'+icon('right',19),'btn cta'):button('start',(level()<0&&!reviews?'巩固词汇':'开始闯关')+icon('right',19),'btn cta')}
+    <div class="studyPaths">${r?button('resume','继续上次'+icon('right',19),'btn cta'):button('start',(level()<0&&!reviews?'巩固词汇':'开始背词')+icon('right',19),'btn cta')}
       ${button('short',icon('timer',17)+(s.runs.short?'继续 10 分钟':'今天只学 10 分钟'),'shortcut')}</div>
     ${r?`<div class="lastPlace" title="${esc(hint)}">${esc(hint)}</div>`:''}
     </div></section>
@@ -200,19 +208,21 @@ function home(){
     <aside>    <section class="box target"><div class="row"><h2>今日目标</h2>${tool('goal','edit','修改每日目标')}</div>
     <div class="daily"><strong>${count}</strong> / ${s.goal} 词 <span class="reward">+20 XP</span></div>
     ${progress(count,s.goal)}<p class="hint">${today().done?(left()?'今日已打卡 · 新目标还差 '+left()+' 词':'今日已打卡，明天继续！'):'再掌握 '+left()+' 个词，完成今天的打卡'}</p>
-    <div class="streak">${flame}<div><b>连续打卡 <strong>${streak(s)}</strong> 天</b><small>累计 ${s.xp} XP</small></div></div>
+    <div class="streak${today().done?' celebrate':''}">${flame}<div><b>连续打卡 <strong>${streak(s)}</strong> 天</b><small>累计 ${s.xp} XP</small></div></div>
     <div class="week">${Array.from('一二三四五六日',(t,i)=>`<div class="${i===monday?'now':''}">${t}<i class="${s.daily[day(i-monday)]?.done?'hit':''}">${s.daily[day(i-monday)]?.done?icon('check',14):new Date(day(i-monday)+'T12:00:00').getDate()}</i></div>`).join('')}</div>
-    ${button('weekly','查看学习周报'+icon('next',13),'textbtn seeWeek')}</section>
+    <div class="seeWeek">${button('weekly','查看学习周报','textbtn')}${button('profile','个人中心与提醒'+icon('next',13),'textbtn')}</div></section>
 </aside></div>
     ${planCard(s,deck(),day(),reviews)}
+    ${reflowHint(s,deck(),day())}
     <div class="dashboard"><div class="leftcol">
-    <section class="box route"><div class="row"><h2>闯关地图</h2>${button('map','全部 '+units.length+' 关'+icon('next',14),'textbtn')}</div>
+    <section class="box route"><div class="j-invite"><div><small>STUDY PATH · 四阶挑战</small><h2>${s.trail.run?'第 '+s.trail.run.chapter+' 章 · '+(s.trail.run.i+1)+' / '+s.trail.run.ids.length+' 题':'20 章 · 100 关'}</h2></div>${button(s.trail.run?'challenge':'map',(s.trail.run?'继续挑战':'进入闯关地图')+icon('right',16),'btn light')}</div><div class="row"><h2>经典词卡</h2>${button('classic','全部 '+units.length+' 关'+icon('next',14),'textbtn')}</div>
     <div class="islands">${units.slice(Math.min(n,units.length-4),Math.min(n,units.length-4)+4).map((u,i)=>node(u,i+Math.min(n,units.length-4))).join('')}</div></section>
     ${gameList()}</div>
     <aside>
     <section class="box quick"><h2>巩固复习</h2>
     ${quick('review','repeat','到期复习',due().length+' 词','violet')}
     ${quick('errors','note','错题本',err+' 词','peach')}
+    ${quick('targeted','target','今日靶向补弱小测','','mint')}
     ${quick('daily-errors','edit','今日错词练习',(s.wrongDays[day()]?.length||0)+' 词','mint')}</section>
     <section class="box quick"><div class="row"><h2>AI 陪练</h2><small>${esc(coachProvider()||'本地体验')}</small></div>
     ${modes.map((m,i)=>quick(m,['mic','edit','spark'][i],modesCN[i], '', ['mint','sky','violet'][i])).join('')}</section>
@@ -233,7 +243,7 @@ function map(){
   mapPage=Math.max(0,Math.min(maxPage,mapPage))
   const offset=mapPage*10
   const page=units.slice(offset,offset+10)
-  return pageTitle('LEARNING PATH','闯关地图','共 '+units.length+' 关 · 每关全词掌握后，领取专属徽章和 30 XP。')+
+  return pageTitle('CLASSIC DECK','经典词卡','共 '+units.length+' 关 · 每关全词掌握后，领取专属徽章和 30 XP。')+
     `<div class="maptools"><button class="chip" aria-label="上一章" data-do="mappage:${mapPage-1}" ${mapPage===0?'disabled':''}>${icon('back',18)}</button><select id="chapter" aria-label="选择地图章节">${units.filter((_,i)=>i%10===0).map((a,j)=>`<option value="${j}" ${j===mapPage?'selected':''}>第 ${j*10+1}–${Math.min((j+1)*10,units.length)} 关 · ${esc(a[0].topic)}</option>`).join('')}</select><button class="chip" aria-label="下一章" data-do="mappage:${mapPage+1}" ${mapPage===maxPage?'disabled':''}>${icon('right',18)}</button>${button('mappage:'+Math.floor(current()/10),'当前关','textbtn')}</div>
     <div class="mapgrid">${page.map((a,i)=>{
       const n=i+offset
@@ -244,7 +254,7 @@ function gameList(){
   return `<section class="box games"><div class="row"><h2>专项练习</h2>${view==='home'?button('games','练习场'+icon('next',14),'textbtn'):''}</div><div class="gamegrid">${games.map(([g,i,t,d],j)=>button('play:'+g,`<i class="tile ${['sky','peach','violet','mint'][j]}">${icon(i,23)}</i><b>${t}</b><small>${d}</small>`,'gamebtn')).join('')}</div></section>`
 }
 function practice(){
-  return pageTitle('QUICK PRACTICE','练习场','优先复习错词，再从已解锁关卡和导入词书抽题。')+gameList()+`<div class="box practiceMore">${quick('daily-errors','edit','今日错词练习',(s.wrongDays[day()]?.length||0)+' 词','mint')}${quick('errors','note','错题回炉',errors().length+' 词','peach')}${quick('generate','spark','用今日错词出题','','violet')}</div>`
+  return pageTitle('QUICK PRACTICE','练习场','优先复习错词，再从已解锁关卡和导入词书抽题。')+gameList()+`<div class="box practiceMore">${quick('targeted','target','今日靶向补弱小测','10–15 词','mint')}${quick('daily-errors','edit','今日错词练习',(s.wrongDays[day()]?.length||0)+' 词','mint')}${quick('errors','note','错题回炉',errors().length+' 词','peach')}${quick('generate','spark','用今日错词出题','','violet')}</div>`
 }
 function popup(title,body){
   pop.innerHTML=`<div class="row"><h2>${esc(title)}</h2>${tool('close','close','关闭')}</div>${body}`
@@ -252,7 +262,7 @@ function popup(title,body){
 }
 function mistakes(){
   const bad=errors()
-  return pageTitle('TRY AGAIN','错题本','答错的词会自动加入下一轮练习，掌握后移出。')+`<div class="box"><div class="actions mistakeLinks">${button('daily-errors','今日错词练习')}${button('repeated','反复错词与回测','btn light')}${button('weekly','学习周报','textbtn')}</div>${bad.length?button('retry','复习 '+bad.length+' 个错词 '+icon('right')):'暂时没有错题，去练习场试一试吧。'}${bad.map(w=>`<div class="wordrow"><b>${esc(w.word)}</b> ${esc(w.zh)}<small>错 ${s.errors[id(w)]} 次</small></div>`).join('')}</div>`
+  return pageTitle('TRY AGAIN','错题本','答错的词会自动加入下一轮练习，掌握后移出。')+`<div class="box"><div class="actions mistakeLinks">${button('daily-errors','今日错词练习')}${button('repeated','反复错词与回测','btn light')}${button('weekly','查看学习周报','textbtn')}</div>${bad.length?button('retry','复习 '+bad.length+' 个错词 '+icon('right')):'暂时没有错题，去练习场试一试吧。'}${bad.map(w=>`<div class="wordrow"><b>${esc(w.word)}</b> ${esc(w.zh)}<small>错 ${s.errors[id(w)]} 次</small></div>`).join('')}</div>`
 }
 
 
@@ -267,9 +277,9 @@ function library(){
     <input type="search" id="searchWord" placeholder="查单词、释义或同义替换" aria-label="查词" maxlength="75"><div id="matches"></div>
     ${books.map((b,i)=>quick('book:'+i,'book',esc(b.name),b.words.length+' 词','sky')).join('')}
     <h3>本地真题与材料</h3>
-    <p class="hint">从本机选取自己的 PDF、图片、音频或文本。材料只在本页打开，不上传、不随备份导出。</p>
+    <p class="hint">从本机选取自己的 PDF、图片、音频或文本。材料不上传、不随备份导出。TXT 会在本页匹配词卡，刷新后清空。</p>
     <input type="file" id="personal" hidden accept=".pdf,.txt,.jpg,.jpeg,.webp,.png,.mp3,.wav,.m4a,.ogg">
-    ${button('personal','选择本地材料','chip')}<div id="localFile"></div>
+    <div class="actions">${button('personal','选择本地材料','chip')}${button('forget-text','清除文本匹配','textbtn')}</div><div id="localFile"></div>
     ${localMaterials.length?localMaterials.map((m,i)=>m.book?quick('material:'+i,'book',esc(m.name),'导入','peach'):`<a class="quickbtn" href="materials/${encodeURIComponent(m.name)}" download>${icon('note')}${esc(m.name)}<small>下载课件</small></a>`).join(''):'<p class="hint">将词书或课件放入 materials/ 后，重启服务或重新构建即可在这里看到。</p>'}
     </section>
     <section class="box"><h2>学习备份</h2><p class="hint">v3 · 学习计划、词书、续学位置、作答历史、错题、收藏、回测和作文草稿。备份不含 API Key。</p>
@@ -356,7 +366,22 @@ function personalFile(f){
   target.append(el)
   if(kind==='txt'){
     if(f.size>3000000)return toast('文本请控制在 3 MB 内')
-    return f.text().then(text=>el.textContent=text).catch(()=>toast('无法读取本地文本'))
+    return f.text().then(text=>{
+      el.textContent=text
+      if(el.isConnected){
+        personalSentences=new Map()
+        const lookup=new Set(deck().map(id))
+        let i=0
+        for(const sentence of text.split(/(?<=[.!?])\s+|[\r\n]+/)){
+          i++
+          if(sentence.length<12||sentence.length>520)continue
+          for(const k of sentence.toLowerCase().match(/[a-z]+(?:['-][a-z]+)*/g)||[]){
+            if(lookup.has(k)&&!personalSentences.has(k))personalSentences.set(k,{id:'local-'+i,ielts_context:sentence})
+          }
+        }
+        title.textContent+=' · 匹配 '+personalSentences.size+' 词，本页可用'
+      }
+    }).catch(()=>toast('无法读取本地文本'))
   }
   personalUrl=URL.createObjectURL(f)
   if(kind==='pdf'){
@@ -371,13 +396,13 @@ function personalFile(f){
 async function loadMaterials(){
   try{
     const raw=window.AIN_MATERIALS??await fetch('./materials/index.json').then(r=>r.json())
-    localMaterials=raw.filter(m=>m.name&&!/[\\/]/.test(m.name)&&m.name!=='.'&&m.name!=='..')
+    localMaterials=raw.filter(m=>!m.kind&&m.name&&!/[\\/]/.test(m.name)&&m.name!=='.'&&m.name!=='..')
     if(view==='library')go('library')
   }catch{}
 }
 document.addEventListener('change',async e=>{
   const input=e.target,f=input.files?.[0]
-  if(input.id==='chapter'){mapPage=Number(input.value);go('map');return}
+  if(input.id==='chapter'){mapPage=Number(input.value);go('classic');return}
   if(input.id==='personal'&&f){input.value='';return personalFile(f)}
   if(!f||!['upload','restore'].includes(input.id))return
   input.value=''
@@ -532,6 +557,33 @@ function insights(tab){
   })
 }
 
+let personalSentences=new Map()
+async function evidence(w){
+  const refs=await wordEvidence(w.word,s)
+  // Personal material is view-only and never sent to the coach.
+  const local=personalSentences.get(id(w))
+  if(local){
+    const item={headword:w.word,synonyms:w.syn||[],exam_trap:w.coll?'词卡搭配 '+w.coll:'核对原句中的词性。',...local,source:'个人导入文本 · 仅此页面'}
+    refs.unshift(item)
+  }
+  return refs
+}
+function references(refs){
+  return refs.map((r,i)=>{
+    const source=r.url?.startsWith('https://ielts.org/')?`<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.source)} ↗</a>`:esc(r.source)
+    const text=`<p class="j-english" lang="en">${esc(r.ielts_context)}</p>
+    <p>近义表达　${esc(r.synonyms.join(' · ')||'暂无')}</p>
+    <p>${esc(r.exam_trap)}</p><small>${source} · [语料 ${esc(r.id)}]</small>`
+    return i?`<details><summary>${esc(r.headword)} · 相关语境</summary>${text}</details>`:text
+  }).join('')
+}
+async function contextFor(w){
+  const old=session
+  const refs=await evidence(w)
+  if(!old||session!==old||session.arr[session.i]!==w||pop.open)return
+  popup(w.word+' · 考试语境',`<div class="j-evidence">${refs.length?references(refs):'<p>本机未收录这个词的考试语境，可先复习自己的例句。</p><p>'+esc(w.example||w.zh)+'</p>'}</div>`)
+}
+
 function synonyms(w){
   if(!w.syn?.length)return ''
   const skill={Reading:'阅读替换',Writing:'写作升级',Speaking:'口语表达',Listening:'听力辨义'}[w.skill]||'语境替换'
@@ -589,7 +641,7 @@ function card(){
   main.innerHTML=`<div class="study">
    <div class="row">${tool('home','back','暂停并退出')}<b>${esc(reading)}</b><span>${i+1} / ${arr.length}</span></div>${progress(i+1,arr.length)}
    ${session.slot==='short'?`<div class="shortRow">${icon('timer',17)}<b id="short-clock">${clockText(session.ms)}</b><small>剩余时间</small>${button('home','提前结束，保留进度','textbtn')}</div>`:''}
-   <article class="box flash">
+   <article class="box flash${flip?' turned':''}">
    <div class="tag">${esc(w.skill||'我的词书')} · ${esc(w.topic||title)}</div>
    <h1 lang="en">${esc(w.word)}</h1>
    <div class="actions center">${['GB','US'].map((ac,j)=>button('sound:'+ac,icon('sound',17)+(j?'美音':'英音'),'chip '+(s.accent===ac?'on':''))).join('')}${button('slow','0.75× 慢速','chip')}</div>
@@ -597,9 +649,10 @@ function card(){
    <div class="detail">${info('词形与构词',w.root)}${info('记忆联想',w.hook)}${synonyms(w)}${info('高频搭配',(w.coll||'')+(w.coll&&w.collZh?' · '+w.collZh:''))}</div>
    ${w.example?`<div class="context">${button('sentence',icon('sound',16)+' 跟读','textbtn')}${esc(w.example)}<p>${esc(w.cn)}</p></div>`:''}`:
    `<div class="think">${w.example?esc(mask(w)):'想一想，这个词是什么意思？'}</div>${button('flip','查看释义 <kbd>Space</kbd>')}`}
+   <div class="j-context">${button('evidence',icon('book',16)+' 查看真题语境与练习句','textbtn')}</div>
    <div class="dict"><a target="_blank" rel="noopener noreferrer" href="https://www.oxfordlearnersdictionaries.com/definition/english/${link}">牛津词典 ↗</a><a target="_blank" rel="noopener noreferrer" href="https://dictionary.cambridge.org/dictionary/english/${link}">剑桥词典 ↗</a></div>
    </article>
-   ${flip?`<div class="grades">${['记得','模糊','不认识'].map((r,j)=>button('rate:'+(j+1),`<b>${j+1} · ${r}</b><small>${[forecast.interval+' 天后','明日优先','马上回炉'][j]}</small>`,'grade')).join('')}</div>
+   ${flip?`<div class="grades">${['记得','模糊','不认识'].map((r,j)=>button('rate:'+(j+1),`<b>${icon(['check','timer','repeat'][j],15)}${j+1} · ${r}</b><small>${[forecast.interval+' 天后','明日优先','马上回炉'][j]}</small>`,'grade')).join('')}</div>
    <p class="hint centerText">选「记得」预计 ${forecast.due} 复习 · 模糊词将在本轮后段重测</p>`:''}
    <p class="hint centerText">${left()?'再掌握 '+left()+' 个词就能打卡':'今日打卡完成'}</p></div>`
   window.scrollTo(0,0)
@@ -625,7 +678,7 @@ function rate(n){
   <div class="actions center">${button('home','回到首页','btn light')}${button(next<0?'games':'start',next<0?'专项练习':'继续闯关')}</div></section>`
 }
 function play(kind,items){
-  const pool=unique([...errors(),...shuffle([...units.slice(0,current()+1).flat(),...s.books.flatMap(b=>b.words)])])
+  const pool=unique([...(items||[]),...errors(),...shuffle([...units.slice(0,current()+1).flat(),...s.books.flatMap(b=>b.words)])])
   const arr=pool.filter(w=>kind==='syn'?w.syn?.length:kind==='spell'?w.example&&mask(w)!==w.example:true)
   const matching=kind==='pair'||kind==='syn'
   let eligible=arr
@@ -675,7 +728,7 @@ function round(){
     g.choices=choices
     body=`${cue||'<h2 lang="en">'+esc(w.word)+'</h2>'}<div class="choices">${choices.map((v,j)=>button('option:'+j,esc(v.zh),'answer')).join('')}</div>`
   }
-  main.innerHTML=`<section class="study"><div class="row">${tool('games','close','暂停练习')}<b>${g.selected?'错词练习 · ':''}${label}</b>${i+1} / ${list.length}</div>${progress(i+1,list.length)}<div class="box quiz">${body}<div id="result" aria-live="polite"></div></div></section>`
+  main.innerHTML=`<section class="study"><div class="row">${tool('games','close','暂停练习')}<b>${list.length>6?'靶向补弱 · ':g.selected?'错词练习 · ':''}${label}</b>${i+1} / ${list.length}</div>${progress(i+1,list.length)}<div class="box quiz">${body}<div id="result" aria-live="polite"></div></div></section>`
   if(g.answered)return showAnswer()
   if(listen)playAgain()
   $('#spelling input')?.focus()
@@ -728,6 +781,24 @@ document.addEventListener('click',async e=>{
   if(['home','map','library','errors','games',...modes].includes(act))return go(act)
   const w=session?.arr[session.i]
   switch(act){
+    case 'challenge':case 'classic':return go(act)
+    case 'profile':return go('profile')
+    case 'reminder':return openReminder()
+    case 'guard':
+      if(!fresh(true))return
+      if(protect(s,arg)&&persist())go('profile')
+      return
+    case 'reflow':{
+      if(!fresh(true))return
+      const suggestion=rebalance(s,deck(),day())
+      if(!suggestion)return go()
+      s.plan=suggestion.next
+      s.spread=suggestion.spread
+      s.calendar.adjusted=day()
+      s.calendar.changed=false
+      if(persist()){go();toast('已重排，原复习日期不变')}
+      return
+    }
     case 'resume':return resume(arg)
     case 'short':return s.runs.short?resume('short'):startUnit(current(),true,true)
     case 'extra':pop.close();return startUnit(n)
@@ -754,14 +825,28 @@ document.addEventListener('click',async e=>{
     case 'plan':return editPlan(s,deck(),day(),(next,g)=>{
       if(!fresh(true))return false
       const prior=s,old=JSON.stringify(s)
+      if(s.plan&&JSON.stringify(s.plan)!==JSON.stringify(next))s.calendar.changed=true
       s.plan=next
       if(g)updateGoal(s,g)
       if(!persist()){if(s===prior)s=JSON.parse(old);return false}
       go();toast('备考计划已更新')
     })
-    case 'mappage':mapPage=n;return go('map')
+    case 'mappage':mapPage=n;return go('classic')
     case 'goal':return popup('设置每日目标',`<p class="hint">每天记得的不同单词达到目标即打卡，复习也计入。</p><div class="actions goalset">${[20,30,50,80,100].map(x=>button('setgoal:'+x,x+' 词',s.goal===x?'btn':'btn light')).join('')}</div><form id="customGoal"><label>自定义 · 1 至 100 词<input type="number" value="${s.goal}" required min="1" max="100" step="1" inputmode="numeric"></label><button class="btn">保存</button></form>`)
     case 'setgoal':updateGoal(s,n);persist();return go()
+    case 'evidence':return contextFor(w)
+    case 'forget-text':{
+      personalSentences.clear()
+      $('#localFile')?.replaceChildren()
+      toast('已清除本页的文本匹配')
+      return
+    }
+    case 'targeted':{
+      if(!fresh())return
+      const selected=weakWords(s,deck())
+      if(!selected.length)return toast('暂无薄弱词，先完成一次词卡练习吧')
+      return play('read',selected)
+    }
     case 'synonym':return related(w,n)
     case 'saveword':return saveRelated(w,n)
     case 'saved':return s.bookmarks.length?start(deck().filter(v=>s.bookmarks.includes(id(v))),'关联词复习'):toast('翻开单词卡，点击同义词加入复习')
@@ -834,5 +919,14 @@ setInterval(()=>{
     else refreshHome()
   }else if(view==='home'&&Object.values(s.retests).some(t=>t<=Date.now()&&t>Date.now()-5000))refreshHome()
 },4000)
+main.addEventListener('change',e=>{
+  if(e.target.id==='heat-year')main.innerHTML=calendarPage(s,day(),e.target.value)
+})
+function showHeat(e){
+  if(e.target.dataset.heat)$('#heat-label').textContent=e.target.dataset.heat
+}
+main.addEventListener('focusin',showHeat)
+main.addEventListener('click',showHeat)
 go();loadMaterials()
+bootReminder(()=>!!s.daily[day()]?.done)
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>toast('离线缓存不可用，仍可在线学习'))

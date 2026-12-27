@@ -51,7 +51,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     assert state()['goal']==73
     for n in [30,50,80,100,20]:
         do('goal');do('setgoal:'+str(n));assert state()['goal']==n
-    do('map')
+    do('map');do('classic')
     last=page.locator('#chapter option').count()-1
     page.select_option('#chapter',str(last));width()
     assert page.locator('[data-do="unit:119"]').count()==1
@@ -91,7 +91,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     assert state()['cards']['habitat']['priority']==1
     assert '第 2 关已解锁' in page.locator('.finish').inner_text()
     assert state()['xp']==300 and not state()['errors']
-    do('map');do('unit:0')
+    do('map');do('classic');do('unit:0')
     do('flip')
     assert '1 天后' in page.locator('[data-do="rate:1"]').inner_text()
     do('rate:3');do('home');do('unit:1')
@@ -186,7 +186,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
         do('api');width();ac('close')
         do('home');do('plan');width()
         page.click('.sp-edit [aria-label="关闭计划"]')
-        do('map');page.select_option('#chapter','9');width()
+        do('map');do('classic');page.select_option('#chapter','9');width()
     print('PASS theme + 11 viewports')
     do('home');do('goal');do('setgoal:100')
     page.reload(wait_until='networkidle')

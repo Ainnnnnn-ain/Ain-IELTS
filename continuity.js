@@ -1,6 +1,7 @@
+import {freshTrail,restoreTrail} from './trail.js'
 // Only plain data crosses reloads and backup boundaries. In particular, the
 // queue contains stable word IDs, not indexes into one release's vocabulary.
-export const freshExtras=()=>({history:[],retests:{},spread:null,runs:{},lastRun:null})
+export const freshExtras=()=>({trail:freshTrail(),calendar:{protected:{},awards:{},changed:false,adjusted:null},history:[],retests:{},spread:null,runs:{},lastRun:null})
 
 export function restoreExtras(src,validWord,date) {
   const out=freshExtras()
@@ -18,6 +19,21 @@ export function restoreExtras(src,validWord,date) {
     check(validWord(k)&&integer(v)&&v<=8640000000000000)
     out.retests[k]=v
   }
+  out.trail=restoreTrail(src.trail)
+  if(src.calendar!=null){
+    const {protected:days,awards,changed,adjusted}=src.calendar
+    check(object(days)&&object(awards)&&typeof changed==='boolean'&&(adjusted===null||date(adjusted)))
+    for(const [d,used] of Object.entries(days)){
+      check(date(d)&&date(used)&&used>d&&Date.parse(used)-Date.parse(d)<=7*86400000)
+      out.calendar.protected[d]=used
+    }
+    for(const [chapter,d] of Object.entries(awards)){
+      check(/^(?:[1-9]|1[0-9]|20)$/.test(chapter)&&date(d))
+      out.calendar.awards[chapter]=d
+    }
+    out.calendar.changed=changed
+    out.calendar.adjusted=adjusted
+  }
   if(src.spread!=null){
     const {start,days,words}=src.spread
     check(date(start)&&[2,3,5,7].includes(days)&&ids(words)&&new Set(words).size===words.length)
@@ -28,7 +44,7 @@ export function restoreExtras(src,validWord,date) {
     const common={ids:[...r.ids],i:r.i,at:r.at}
     if(slot==='practice'){
       const {kind,failed,done,right,answered,selected,typed}=r
-      check(['pair','syn','listen','spell','dictate','read'].includes(kind)&&r.ids.length<=6)
+      check(['pair','syn','listen','spell','dictate','read'].includes(kind)&&r.ids.length<=(kind==='read'&&selected?15:6))
       for(const list of [failed,done,right]){
         check(Array.isArray(list)&&list.every(x=>integer(x)&&x<r.ids.length)&&new Set(list).size===list.length)
       }
@@ -112,7 +128,7 @@ export function previewChanges(current,incoming){
     for(const [i,b] of data.books.entries())map.set('book:'+i+':'+b.name,encoded(b.words))
     for(const k of data.bookmarks)map.set('saved:'+k,'1')
     for(const [i,e] of data.history.entries())map.set('log:'+i,encoded(e))
-    for(const k of ['plan','goal','xp','unlocked','theme','accent','spread','lastRun']){
+    for(const k of ['plan','goal','xp','unlocked','theme','accent','spread','lastRun','calendar','trail']){
       if(data[k]!=null)map.set(k,encoded(data[k]))
     }
     return map

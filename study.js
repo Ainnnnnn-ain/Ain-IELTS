@@ -39,9 +39,10 @@ export function updateGoal(s,n,date=day()){
   const log=s.daily[date]
   if(log&&log.list.length>=n&&!log.done){log.done=true;s.xp+=20}
 }
-export function streak(s){
-  let n=0,off=s.daily[day()]?.done?0:1
-  while(s.daily[day(-off-n)]?.done) n++
+export function streak(s,now=new Date()){
+  const counts=d=>s.daily[d]?.done||s.calendar?.protected[d]
+  let n=0,off=counts(day(0,now))?0:1
+  while(counts(day(-off-n,now))) n++
   return n
 }
 export const id=w=>w.word.trim().toLowerCase()

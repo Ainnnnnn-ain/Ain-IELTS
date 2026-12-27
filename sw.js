@@ -4,9 +4,10 @@ const scope = self.registration.scope
 const prefix = 'ain-ielts:'+scope+':'
 const name = prefix+revision
 const core = [
-  'index.html', 'app.js', 'study.js', 'continuity.js', 'insights.js', 'insights.css', 'focus.css', 'plan.js', 'plan.css', 'words.js', 'art.js', 'audio.js', 'coach.js',
+  'index.html', 'app.js', 'study.js', 'calendar.js', 'trail.js', 'stages.js', 'stageQuestions.js', 'journey.js', 'rag.js', 'corpora.js', 'journey.css', 'continuity.js', 'insights.js', 'reminders.js', 'insights.css', 'focus.css', 'plan.js', 'plan.css', 'words.js', 'art.js', 'audio.js', 'coach.js',
   'style.css', 'coach.css', 'valley.svg', 'icon.svg', 'icon-192.png', 'icon-512.png',
-  'voice-gb.mp3', 'voice-us.mp3', 'manifest.webmanifest', 'materials/index.json'
+  'voice-gb.mp3', 'voice-us.mp3', 'manifest.webmanifest', 'materials/index.json',
+  'materials/band_descriptors.json', 'materials/collocations_templates.json', 'materials/synonyms_corpus.json'
 ]
 
 self.addEventListener('install', event => {
@@ -63,4 +64,36 @@ self.addEventListener('fetch', event => {
   const path = url.pathname.slice(new URL(scope).pathname.length) || 'index.html'
   if (!core.includes(path)) return
   event.respondWith(networkFirst(req,scope+path))
+})
+
+// One message per local day from an open page. Never trust a client-supplied
+// notification body or navigation URL, and acknowledge only after display.
+let reminderQueue=Promise.resolve()
+self.addEventListener('message', event => {
+  const {type,day}=event.data || {}
+  if(type!=='ain-daily-reminder' || !event.source?.url?.startsWith(scope) ||
+    typeof day!=='string' || !/^\d{4}-\d\d-\d\d$/.test(day)) return
+  const reply=event.ports[0]
+  reminderQueue=reminderQueue.then(async()=>{
+    const tag='ain-review-'+day
+    const existing=await self.registration.getNotifications({tag})
+    if(!existing.length){
+      await self.registration.showNotification('Ain IELTS · 每日打卡',{
+        body:'留十分钟，复习几个熟悉的单词吧。',
+        tag,icon:scope+'icon-192.png'
+      })
+    }
+    reply?.postMessage(true)
+  }).catch(()=>reply?.postMessage(false))
+  event.waitUntil(reminderQueue)
+})
+
+self.addEventListener('notificationclick',event=>{
+  if(!event.notification.tag.startsWith('ain-review-')) return
+  event.notification.close()
+  event.waitUntil((async()=>{
+    const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true})
+    const app=windows.find(client=>client.url.startsWith(scope))
+    return app?app.focus():self.clients.openWindow(scope)
+  })())
 })

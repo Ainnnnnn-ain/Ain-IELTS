@@ -1,6 +1,6 @@
 dialog.insights {
   --gutter:24px;
-  width:min(510px,94vw);
+  width:min(520px,94vw);
   max-height:92vh;
   max-height:92dvh;
   padding:0;
@@ -10,27 +10,28 @@ dialog.insights {
 }
 dialog.insights[open] {display:flex;flex-direction:column}
 .insights [hidden] {display:none}
-.insights header {padding:14px var(--gutter) 6px;gap:12px}
+.insights header {padding:15px var(--gutter) 6px;gap:12px}
+.insights header h2 {font-size:22px;font-weight:720;letter-spacing:-.025em}
 .insights header .tool {min-width:44px;min-height:44px;margin-right:-6px}
 .insights header .tool:focus-visible {outline-offset:-2px}
 .in-body {min-height:0;padding:0 var(--gutter) 22px;overflow:auto;overscroll-behavior:contain}
 .in-body:focus-visible,.insights summary:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
 .in-empty {padding:28px 10px;text-align:center;line-height:1.8}
-.in-empty svg {color:var(--accent);margin-bottom:16px}
-.in-guide,.in-range,.in-note,.in-list [role=status],.insights footer p {font-size:13px;color:var(--muted)}
+.in-empty svg {color:var(--accent);margin-bottom:14px}
+.in-guide,.in-range,.in-note,.in-list [role=status],.insights footer p {font-size:13px;color:var(--muted);line-height:1.65}
 .in-range {margin-bottom:14px}
 .in-stats {
   display:grid;
   grid-template-columns:repeat(4,minmax(0,1fr));
   text-align:center;
   background:var(--soft);
-  color:var(--accent);
-  border-radius:16px;
-  padding:14px 4px;
+  border-radius:14px;
+  padding:15px 4px;
   margin:0;
 }
-.in-stats dt {font-size:13px}
-.in-stats dd {margin:4px 0 0;font:700 23px/1.2 Arial,sans-serif}
+.in-stats dt {font-size:13px;color:var(--muted)}
+.in-stats dd {margin:4px 0 0;font:700 24px/1.2 Arial,sans-serif;color:var(--accent)}
+.in-stats div+div {border-left:1px solid var(--line)}
 .in-note {margin-top:10px}
 .in-days {
   display:grid;
@@ -43,47 +44,54 @@ dialog.insights[open] {display:flex;flex-direction:column}
   padding:0;
   list-style:none;
 }
-.in-days i {display:block;width:min(28px,72%);background:#66c9ad;border-radius:7px 7px 0 0;margin:5px auto 0}
-.in-days time {display:block;padding-top:5px;border-top:2px solid var(--line);color:var(--muted);font-size:12px;line-height:18px}
-.in-days li:last-child i {background:var(--accent)}
-.in-days li:last-child time {color:var(--accent);font-weight:700}
+.in-days i {display:block;width:min(23px,72%);background:var(--accent);border-radius:5px 5px 0 0;margin:6px auto 0}
+.in-days time {display:block;padding-top:5px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;line-height:18px}
+.in-days li:last-child time {border-color:var(--accent);color:var(--accent);font-weight:700}
 .in-modes {width:100%;border-spacing:0;table-layout:fixed;font-size:14px;text-align:center}
-.in-modes caption {margin:20px 0 8px;font-size:16px;font-weight:700;text-align:left}
-.in-modes th,.in-modes td {padding:8px 0;border-bottom:1px solid var(--line)}
+.in-modes caption {margin:22px 0 10px;font-size:16px;font-weight:700;text-align:left}
+.in-modes th,.in-modes td {padding:9px 0;border-bottom:1px solid var(--line)}
 .in-modes thead th,.in-modes td[colspan] {color:var(--muted);font-size:13px;font-weight:500}
 .in-modes thead th {background:var(--bg);border:0}
 .in-modes thead th:first-child {border-radius:10px 0 0 10px}
 .in-modes thead th:last-child {border-radius:0 10px 10px 0}
-.insights .hint {margin:14px 0 0}
+.insights .hint {margin:14px 0 0;line-height:1.7}
 .in-choices,.in-list {display:grid;gap:9px;margin-top:15px}
 .in-choices label,.in-list article {
   min-width:0;
   border:1px solid var(--line);
-  border-radius:15px;
+  border-radius:14px;
   padding:12px 14px;
 }
-.in-choices label {display:flex;align-items:center;gap:13px;min-height:54px;cursor:pointer}
+.in-choices label {
+  display:flex;align-items:center;gap:13px;min-height:54px;cursor:pointer;
+  transition:background-color .2s var(--ease),border-color .2s var(--ease)
+}
+.in-choices label:has(:enabled):hover {border-color:var(--accent)}
 .in-choices label:has(:checked) {background:var(--soft);border-color:var(--accent)}
-.in-choices label:has(:disabled) {cursor:default;opacity:.67}
+.in-choices label:has(:disabled) {cursor:default;color:var(--muted);border-style:dashed}
 .in-choices input {appearance:auto;accent-color:var(--primary);margin:0;width:19px;height:19px;flex-shrink:0}
-.in-choices b,.in-word b {font:700 17px/1.3 Arial,sans-serif}
-.in-choices small,.in-word small {display:block;margin-top:2px}
+.in-choices b,.in-word b {font:700 17px/1.35 Arial,sans-serif}
+.in-choices small,.in-word small {display:block;margin-top:3px}
 .insights footer {padding:12px var(--gutter) 19px;border-top:1px solid var(--line)}
 .insights footer p {margin-bottom:9px}
 .insights footer div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .insights footer .btn,.in-word .btn {padding:9px 5px}
+.insights footer .btn:disabled {opacity:1;transform:none;color:var(--muted);background:var(--bg);border:1px dashed var(--line)}
 .in-word,.in-delays {display:flex;gap:10px;align-items:center}
 .in-word {justify-content:space-between}
+.in-word>div {min-width:0}
 .in-word .btn {flex:none;padding-inline:12px;font-size:14px}
 .in-list [role=status]:not(:empty) {color:var(--accent);margin-top:8px;font-weight:600}
 .in-list details {margin:5px 0 8px}
 .in-list summary {cursor:pointer;color:var(--accent);padding:11px 0;font-size:14px;font-weight:600;min-height:44px}
+.in-list summary:hover {text-decoration:underline;text-underline-offset:4px}
 .in-list details p {font-size:14px;padding:0 0 6px}
-.in-list blockquote {margin:4px 0 8px;background:var(--bg);padding:12px;border-radius:12px}
+.in-list blockquote {margin:6px 0 10px;background:var(--bg);padding:12px 14px;border-radius:10px;font-size:16px;line-height:1.75}
 .in-delays .chip {flex:1;min-height:44px}
 @media(max-width:520px){
-  dialog.insights {--gutter:17px;border-radius:19px}
+  dialog.insights {--gutter:17px}
   .insights header {padding-block:8px 4px}
+  .insights header h2 {font-size:20px}
   .in-body {padding-bottom:16px}
   .in-days {gap:2px}
   .insights footer {padding-block:9px 14px}

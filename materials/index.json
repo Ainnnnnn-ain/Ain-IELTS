@@ -1,1 +1,21 @@
-[]
+[
+  {
+    "name": "band_descriptors.json",
+    "kind": "corpus",
+    "records": 60
+  },
+  {
+    "name": "collocations_templates.json",
+    "kind": "corpus",
+    "records": 32
+  },
+  {
+    "name": "synonyms_corpus.json",
+    "kind": "corpus",
+    "records": 3080
+  },
+  {
+    "name": "user_weakness_index",
+    "kind": "local"
+  }
+]

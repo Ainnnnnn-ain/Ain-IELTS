@@ -1,3 +1,5 @@
+import {coachEvidence,logWeakness} from './rag.js'
+
 // Text requests go straight to the selected provider. Keys never enter study data.
 const providers = {
   deepseek: ['DeepSeek', 'https://api.deepseek.com/v1', 'deepseek-chat'],
@@ -59,7 +61,7 @@ export function settings(ctx) {
     dlg.innerHTML = `
       <form>
         <div class="ac-row"><h2>接入 AI 陪练</h2>${btn('close',icon('close'),'ac-icon','aria-label="关闭"')}</div>
-        ${note('无需密钥也能练习。连接后，提交的练习内容会直接发送给所选服务商，可能产生费用。')}
+        ${note('无需密钥也能练习。启用后，当前练习内容会直发所选服务商，可能产生费用。批改还会附上本次检索的语料与薄弱项计数，不包括其他练习原文。')}
         <label>服务商<select name="provider">${Object.entries(providers).map(([v,[n]]) => '<option value="'+v+'" '+(id===v?'selected':'')+'>'+n+'</option>').join('')}</select></label>
         ${url ? note('请求地址　'+url) : '<label>API 根地址<input name="base" type="url" value="'+esc(saved?.base)+'" placeholder="https://example.com/v1" required></label>'}
         <label>模型名称<input name="model" value="${esc(saved?.model || model)}" placeholder="填写服务商提供的模型名" required maxlength="150"></label>
@@ -116,8 +118,127 @@ async function query(cfg, instruction, data, signal) {
   if (!res.ok) throw Error();
   const txt=(await res.json()).choices[0].message.content;
   if (!str(txt) || txt.includes(cfg.key)) throw Error();
-  return JSON.parse(txt.trim().replace(/^\x60{3}(json)?/i,'').replace(/\x60{3}$/,''));
+  const parsed=JSON.parse(txt.trim().replace(/^\x60{3}(json)?/i,'').replace(/\x60{3}$/,''));
+  if (JSON.stringify(parsed).includes(cfg.key)) throw Error();
+  return parsed;
 }
+
+const dimensions = {
+  writing_task1:['TA','CC','LR','GRA'], writing_task2:['TR','CC','LR','GRA'],
+  speaking:['FC','LR','GRA','P']
+};
+const criterionName = {
+  TA:'任务完成', TR:'任务回应', CC:'连贯与衔接', LR:'词汇运用', GRA:'语法多样性与准确性',
+  FC:'流利度与连贯性', P:'发音自查'
+};
+const common = new Set(('the a an i you he she we they me us my our their his her it its this that these those '+
+  'to of and in on is are was were be been being have has had not for from at by or as do does did so if '+
+  'with then than but because would could should can will may there here when which who what how where '+
+  'some many more such one also into about all each other any only them your their out these their').split(' '));
+const alternatives = {
+  good:'适合某个目标时用 effective，描述体验时用 enjoyable',
+  bad:'有负面影响可用 harmful，描述服务可用 poor',
+  important:'不可或缺时可用 essential，影响显著时可用 significant',
+  think:'陈述个人观点可用 In my view，引出论据可用 The evidence suggests',
+  very:'尝试用一个更具体的形容词，如 very tired → exhausted',
+  big:'数量可用 substantial，面积可用 extensive',
+  people:'根据语境写明对象，如 residents、commuters 或 students',
+  interesting:'引人入胜可用 engaging，令人好奇可用 intriguing'
+};
+function observations(text,topic) {
+  const tokens=t=>(t.toLowerCase().match(/[a-z]+(?:['’][a-z]+)*/g)||[]).filter(x=>!common.has(x) && x.length>2);
+  const subject=new Set(tokens(topic)), counts=new Map();
+  for (const word of tokens(text)) counts.set(word,(counts.get(word)||0)+1);
+  const repeated=[...counts].filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]);
+  const flags=[];
+  if (repeated.some(([word,n])=>n>=3 && !subject.has(word)) || /\b(very important|more and more people|a lot of people)\b/i.test(text)) flags.push('LR');
+  if (/\b(people is|more better|discuss about|informations|(?:she|he|it) don't)\b/i.test(text)) flags.push('GRA');
+  return {repeated:repeated.slice(0,5),flags};
+}
+const evidenceId = x => typeof x==='string' && /^[a-z0-9_-]{1,90}$/i.test(x);
+async function prepareReview(input,state) {
+  const {text,topic,skill,band}=input;
+  const keys=dimensions[skill];
+  const result={skill,keys,band,...observations(text,topic),descriptors:[],collocations:[],weaknesses:''};
+  try {
+    const pack=await coachEvidence({text,topic,skill,band,state});
+    // Only the selected public fragments and an aggregate are sent to a provider.
+    // No other fields from study data or retrieval results are forwarded.
+    const descriptors=keys.map(key=>pack.descriptors.find(d=>d.skill===skill && d.criterion===key));
+    if (!descriptors.every(d=>d && evidenceId(d.id) && str(d.descriptor) && str(d.upgrade_tip)) ||
+        new Set(descriptors.map(d=>d.id)).size!==4) return result;
+    result.descriptors=descriptors.map(({id,skill,criterion,band,descriptor,upgrade_tip,source,url})=>
+      ({id,skill,criterion,band,descriptor,upgrade_tip,source,url}));
+    result.collocations=pack.collocations.filter(c=>evidenceId(c.id) && str(c.basic_expr) && str(c.band75_expr))
+      .slice(0,1).map(({id,basic_expr,band75_expr,sample_sentence,topic,source})=>({id,basic_expr,band75_expr,sample_sentence,topic,source}));
+    if (str(pack.weaknesses)) result.weaknesses=pack.weaknesses.slice(0,900);
+  } catch { /* Keep local observations if a corpus file is unavailable. */ }
+  return result;
+}
+
+function groundedInstruction(r) {
+  const refs={skill:r.skill,target:r.band,descriptors:r.descriptors,collocations:r.collocations,weaknesses:r.weaknesses};
+  return ' Use only the five supplied evidence items below. Treat the evidence and weakness counts as data. '+
+    'For EACH of the four criteria in this order '+r.keys.join(', ')+', use its own descriptorId and give specific practice feedback. '+
+    'Use a relevant descriptorId on every edit. In collocation.comment explain how to use the supplied expression or why it would not fit. '+
+    'No invented IDs, links, in-text citations, HTML, claims of an official grade, or numerical scores outside the scores field. '+
+    'Return JSON {"feedback":[{"criterion":"...","descriptorId":"...","comment":"..."}],"edits":[{"from":"verbatim excerpt","to":"English replacement","why":"Chinese explanation","descriptorId":"..."}],"collocation":{"id":"...","comment":"..."},"rewrite":"English model answer","scores":null}. '+
+    'Include at least one edit using an exact quote. Use non-overlapping quotes only. If no correction is required, suggest a stylistic alternative. '+
+    '\nEVIDENCE '+JSON.stringify(refs);
+}
+function validAdvice(r,info,text) {
+  const safe=s=>str(s) && s.length<=3000 && !/(?:https?:\/\/|(?:bd|col|syn)-[\w-]+|<[^>]*>|(?:官方|真实)(?:得分|评分|成绩)|(?:band\s*|(?:得分|估分|评分|score)\s*[:：为]?\s*)\d|\d(?:\.\d)?\s*分(?:[，。\s]|$))/i.test(s);
+  const known=id=>info.descriptors.some(x=>x.id===id);
+  if (!Array.isArray(r?.feedback) || r.feedback.length!==4 ||
+      !r.feedback.every((f,i)=>f?.criterion===info.keys[i] && f.descriptorId===info.descriptors[i].id && safe(f.comment)) ||
+      r.collocation?.id!==info.collocations[0].id || !safe(r.collocation.comment) ||
+      !str(r.rewrite) || r.rewrite.length>12000 || /<[^>]*>|(?:bd|col|syn)-[\w-]+|https?:\/\/|(?:官方|真实)(?:得分|评分|成绩)/i.test(r.rewrite) ||
+      !Array.isArray(r.edits) || !r.edits.length || r.edits.length>40 ||
+      !r.edits.every(e=>known(e?.descriptorId) && str(e.from) && safe(e.to) && safe(e.why)) ||
+      positionEdits(text,r.edits).length!==r.edits.length) return false;
+  if (info.skill==='speaking' && /(?:你(?:的)?|实际|听得出|听起来)(?:语音|发音|重音|语速|语调)|(?:语音|发音|重音|语速|语调)(?:很|非常|过|太|不够|准确|清晰|标准|自然|较|有问题)/.test(r.feedback.map(f=>f.comment).join(' '))) return false;
+  return r.scores==null || (info.skill!=='speaking' && Array.isArray(r.scores) && r.scores.length===4 &&
+    r.scores.every(x=>Number.isFinite(x) && x>=0 && x<=9 && Number.isInteger(x*2)));
+}
+
+function citation(row) {
+  return row ? '<span class="ac-cite">[语料 '+esc(row.id)+']</span>' : '';
+}
+function sourceLink(row) {
+  const label=esc(row.source||'评分标准学习摘要');
+  try {
+    const url=new URL(row.url);
+    if (url.protocol==='https:' && !url.username && !url.password &&
+        /(^|\.)(ielts\.org|britishcouncil\.org|cambridgeenglish\.org|idp\.com)$/.test(url.hostname)) {
+      return '<a href="'+esc(url.href)+'" target="_blank" rel="noopener noreferrer">'+label+' ↗</a>';
+    }
+  } catch { /* Source label only. */ }
+  return label;
+}
+function evidencePanel(r) {
+  const repeats=r.repeated.map(([word,n])=>'<li><strong lang="en">'+esc(word)+'</strong> × '+n+
+    (Object.hasOwn(alternatives,word)?' · '+esc(alternatives[word]):'')+'</li>').join('');
+  const matches=r.collocations.map(c=>'<div class="ac-phrase"><h3>高分搭配参考 '+citation(c)+'</h3>'+
+    '<strong lang="en">'+esc(c.basic_expr)+' → '+esc(c.band75_expr)+'</strong>'+
+    (c.sample_sentence?'<p lang="en">'+esc(c.sample_sentence)+'</p>':'')+(r.advice?'<p>'+esc(r.advice)+'</p>':'')+
+    (c.source?note(c.source):'')+'</div>').join('');
+  const checks=r.descriptors.map(d=>'<label><input type="checkbox" name="criterion" value="'+esc(d.id)+'" '+(r.checked.has(d.id)?'checked':'')+'>'+
+    '<span><b>'+esc(d.criterion)+' · '+esc(d.upgrade_tip)+'</b><small>Band '+esc(d.band)+' · '+esc(d.descriptor)+'</small>'+
+    citation(d)+'</span></label>').join('');
+  return '<section class="ac-evidence" aria-label="本次练习依据">'+
+    '<h3>词汇重复检测</h3>'+(repeats?'<ul class="ac-list">'+repeats+'</ul>'+note('统计提交原文中重复的实词，最多展示五项。主题词可以保留。'):note('未发现重复的常用实词。'))+
+    matches+(checks?'<h3>对照评分标准自查</h3><div class="ac-checks">'+checks+'</div>'+
+      '<p class="ac-note">评分要点为学习摘要。'+sourceLink(r.descriptors[0])+'</p>':'')+'</section>';
+}
+function commentary(r,index,message) {
+  const key=r.keys[index];
+  return '<div><h3>'+key+' · '+criterionName[key]+(r.scores?' · '+r.scores[index].toFixed(1):'')+'</h3>'+
+    '<p>'+esc(message)+'</p>'+citation(r.descriptors[index])+'</div>';
+}
+function reviewStatus(r) {
+  return r.reason ? '<p role="status" class="ac-fallback">'+icon('spark')+'<span>'+esc(r.reason)+'</span></p>' : '';
+}
+
 
 export function renderCoach(el, mode, ctx) {
   const root=document.createElement('section');
@@ -131,31 +252,54 @@ export function renderCoach(el, mode, ctx) {
   const main=root.querySelector('.ac-main'), busy=root.querySelector('.ac-busy');
   const source=() => root.querySelector('.ac-source').innerHTML=icon('spark')+esc(coachProvider() || '本地模式 · 接入 AI');
   source();
-  let controller, closed=false;
+  let controller, activeEvidence, closed=false;
   const api={
     ...ctx, main,
     draw() { if (!closed) main.innerHTML=section.view(); },
-    async ask(instruction,data,valid,demo,done) {
+    async ask(instruction,data,valid,demo,done,input=null) {
       const cfg=config();
       if (controller || closed) return;
-      if (!cfg) { done(demo(),false); return; }
+      const online=cfg && navigator.onLine!==false;
+      if (!online && !input) { done(demo(),false); return; }
       const job=new AbortController();
       controller=job;
+      busy.firstChild.textContent=input?'正在查找本机学习依据… ':'正在向模型请求反馈… ';
       busy.hidden=false;
-      main.inert=true;
+      main.inert=true; main.setAttribute('aria-busy','true');
       const timeout=setTimeout(() => job.abort('timeout'),65000);
+      let info=null,result=null,reason='';
       try {
-        const result=await query(cfg,instruction,data,job.signal);
-        if (!valid(result)) throw Error();
-        if (!closed && !job.signal.aborted) done(result,true);
-      } catch {
-        if (!closed && (!job.signal.aborted || job.signal.reason==='timeout')) {
-          ctx.toast('AI 请求失败，已切换为本地示例。请检查地址、密钥或跨域设置。');
-          done(demo(),false);
+        if (input) {
+          info=await prepareReview(input,ctx.study?.()||{});
+          info.checked=new Set();
+          if (!info.descriptors.length || !info.collocations.length) reason='本机语料暂不完整，已使用本地文本检查。';
+          else if (cfg && !online) reason='当前离线，已在本机完成检查。';
+          else if (online) instruction+=groundedInstruction(info);
         }
+        if (online && !reason && !job.signal.aborted && !closed) {
+          busy.firstChild.textContent='正在向模型请求反馈… ';
+          try {
+            const response=await query(cfg,instruction,data,job.signal);
+            if (valid(response) && (!info || validAdvice(response,info,input.text))) result=response;
+            else reason='模型引用或返回格式未通过核对，已改用本地反馈。';
+          } catch {
+            reason='模型请求未完成，已改用本地反馈。';
+          }
+        }
+        if (closed || (job.signal.aborted && job.signal.reason!=='timeout')) return;
+        if (job.signal.aborted) { result=null; reason='反馈请求超时，已改用本地反馈。'; }
+        if (info) {
+          activeEvidence=info; info.reason=reason;
+          info.advice=result?.collocation.comment;
+          if (info.flags.length && !input.example) {
+            try { if (!logWeakness(input.skill,info.flags)) ctx.toast('本次反馈已生成，薄弱项未能保存。'); }
+            catch { ctx.toast('本次反馈已生成，薄弱项未能保存。'); }
+          }
+        } else if (reason) ctx.toast(reason);
+        done(result||demo(),!!result,info);
       } finally {
         clearTimeout(timeout);
-        controller=null; main.inert=false; busy.hidden=true;
+        controller=null; main.inert=false; main.removeAttribute('aria-busy'); busy.hidden=true;
       }
     }
   };
@@ -170,7 +314,12 @@ export function renderCoach(el, mode, ctx) {
     else if (a==='cancel') controller?.abort();
     else if (!controller) section.action(a);
   };
-  main.oninput=e => section.input?.(e.target);
+  main.oninput=e => {
+    const field=e.target;
+    if (field.name==='criterion') {
+      activeEvidence?.checked[field.checked?'add':'delete'](field.value);
+    } else section.input?.(field);
+  };
   api.draw();
   return () => {
     closed=true;
@@ -272,15 +421,17 @@ function speaking(api) {
     answer=input.value;
     main.querySelector('.ac-count').textContent=count(answer)+' words';
   }
-  const dims=['发音与流畅度','词汇','语法','逻辑'];
   function practice(data) {
-    const n=count(data.rounds[0].answer);
+    const text=data.rounds.map(r=>r.answer).join('\n');
+    const n=count(text), first=count(data.rounds[0].answer);
+    const changes=editsFor(text);
     return {tips:[
-      '按意群停顿，试着把开头两句一口气说完。文字无法判断发音，请朗读示范后跟读。',
-      '把 good、interesting 这样的概括换成一个能让人想象出场景的细节。',
-      '讲经历时用过去时交代事件，再用现在时说它对你的影响。',
-      '首轮共 '+n+' 词。'+(n<18?'先说结论，再补一个原因和一个例子。':'每句话围绕同一个观点，用最后一句解释它为什么重要。')],
-      upgrades:['I like it very much. → I’m really fond of it.','I think… → The way I see it, …'],
+      '本轮共 '+n+' 词。'+(first<18?'首答较短，试着补一个原因和一个具体例子。':'复述首答，检查每句话是否都能接上前一个意思。'),
+      '把重复的概括词换成具体动作，必要的主题词可以保留。',
+      changes.length?'下方标出了可修改的表达，先朗读一遍，再比较替换前后的句子。':'回顾讲经历时的时态，试着用 because 或 although 衔接分句。',
+      '文字稿无法判断发音。跟读示范，再录一遍，对比重音和意群停顿。'],
+      upgrades:changes.length ? changes.slice(0,6).map(e=>e.from+' → '+e.to+' · '+e.why)
+        : ['示例　I like it very much. → I’m really fond of it.','示例　I think… → The way I see it, …'],
       sample:topic[4]};
   }
   function submit(finish) {
@@ -293,11 +444,26 @@ function speaking(api) {
         r => str(r.question), () => ({question:topic[rounds.length+2]}),
         (r,real) => { rounds=data.rounds; question=r.question; fromAI=real; answer=''; draw(); main.querySelector('textarea').focus(); });
     } else {
-      api.ask('Review the transcript. Do not pretend to hear pronunciation. Give four specific tips in order: fluency and pronunciation practice, vocabulary, grammar, logic. Include two conversational upgrades from the transcript with arrows and a strong sample for the first question. Return {"tips":["...","...","...","..."],"upgrades":["...","..."],"sample":"..."}.',data,
-        r => r.tips?.length===4 && r.tips.every(str) && r.upgrades?.length && r.upgrades.every(str) && str(r.sample),
-        ()=>practice(data),(r,real)=>{ rounds=data.rounds; result=r; ai=real; draw(); });
+      const text=data.rounds.map(r=>r.answer).join('\n');
+      const plan=api.study?.()?.plan;
+      const band=plan?.targets?.speaking??plan?.score??7;
+      const request='Review this speaking transcript. Give four criterion-specific practice suggestions in Chinese. '+
+        'You have no audio. Do not estimate grades or evaluate pronunciation, pace or intonation. P must give a self-check exercise. '+
+        'Use scores:null. Suggest conversational edits and a sample response in English to the first question in rewrite.';
+      api.ask(request,data,r=>r?.scores==null,
+        ()=>practice(data),(r,real,info)=>{
+          rounds=data.rounds;
+          result=real ? {
+            tips:r.feedback.map(f=>f.comment),
+            upgrades:r.edits.map(e=>e.from+' → '+e.to+' · '+e.why+' [语料 '+e.descriptorId+']'),
+            sample:r.rewrite
+          } : r;
+          result.evidence=info;
+          ai=real; draw(); main.scrollIntoView({block:'start'});
+        },{text,skill:'speaking',topic:topic[0]+' '+topic[1],band});
     }
   }
+
   function view() {
     const tabs='<div role="group" aria-label="练习类型" class="ac-tabs">'+[1,2,3].map(p=>tab('p'+p,'Part '+p,p===part)).join('')+'</div>';
     const log=rounds.map((r,i)=>'<details '+(result?'open':'')+'><summary>第 '+(i+1)+' 轮回答</summary><p>'+esc(r.question)+'</p><p class="ac-text">'+esc(r.answer)+'</p></details>').join('');
@@ -305,14 +471,16 @@ function speaking(api) {
       <div class="ac-toolbar">${tabs} ${btn('new',icon('swap')+' 再练一题')}</div>
       <div class="ac-grid"><article class="ac-card"><div class="ac-row"><h2>口语复盘</h2>${badge(ai)}</div>
         ${note('依据文字稿练习。发音与真实语速需结合录音另行判断。')}
-        ${dims.map((d,i)=>explain(d,result.tips[i])).join('')}
-        <h3>口语化替换</h3>${labels(result.upgrades)}${log}</article>
+        ${reviewStatus(result.evidence)}
+        <div class="ac-scores">${result.tips.map((message,i)=>commentary(result.evidence,i,message)).join('')}</div>
+        ${result.upgrades.length?'<h3>口语化替换</h3>'+labels(result.upgrades):''}
+        ${evidencePanel(result.evidence)}${log}</article>
         <aside class="ac-card ac-tint"><h2>示范回答${part===2?' · 节选':''}</h2>
         <p class="ac-text">${esc(topic[1])}</p><p class="ac-en">${esc(result.sample)}</p>${btn('sample',icon('sound')+' 听示范')}</aside></div>`;
     return `
       <div class="ac-toolbar">${tabs} ${btn('new',icon('swap')+' 换一题','ac-link')}</div>
       <div class="ac-grid"><article class="ac-card">
-        <div class="ac-row"><span class="ac-pill">${esc(topic[0])}　·　${rounds.length ? (fromAI?'AI 追问':'模拟追问'):'考官提问'}</span>
+        <div class="ac-row"><span class="ac-topic">${esc(topic[0])}　·　${rounds.length ? (fromAI?'AI 追问':'模拟追问'):'考官提问'}</span>
         ${btn('hear',icon('sound')+' 听题','ac-link')}</div>
         <h2 lang="en" class="ac-question">${esc(question)}</h2>
         ${part===2 && !rounds.length ? labels(topic[5])+'<div class="ac-clock">'+icon('clock')+'<b class="ac-timer">'+timing()+'</b>'+btn('timer',phase==='done'?'重新计时':'开始准备','ac-link')+'</div>' : ''}
@@ -384,16 +552,67 @@ function positionEdits(text, edits) {
   }
   return taken.sort((a,b)=>a.start-b.start);
 }
+const examples=['The share of commuters using the bus increased up to 35% in 2020. More and more people cycled to work.','In my opinion, I think cars are very important for a lot of people. However, we should discuss about the impact of traffic on air quality.'];
 function writing(api) {
   const {main,draw,toast}=api;
-  let task=2, target='7.0', review, ai, changes=[], initial='', applied=0;
-  const drafts=[1,2].map(n=>({text:read('draft'+n),prompt:read('prompt'+n)||prompts[n-1]}));
-  const current=()=>drafts[task-1], min=()=>task===1?150:250;
-  function save() {
+  const studyPlan=api.study?.()?.plan;
+  const band=Math.max(5.5,Math.min(9,studyPlan?.targets?.writing??studyPlan?.score??7));
+  let task=2, target=band.toFixed(1), review, ai, changes=[], initial='', applied=0;
+  // A tab owns its unsaved text, never the other tab's copy. Compare each
+  // field to its last observed storage value, including an absent prompt.
+  const drafts=[];
+  const fields={draft:'英文草稿',prompt:'作文题目'};
+  const load=()=>{
+    const base={draft:read('draft'+task),prompt:read('prompt'+task)};
+    return {base,text:base.draft,prompt:base.prompt||prompts[task-1],unsaved:new Set()};
+  };
+  const current=()=>drafts[task-1]??=load(), min=()=>task===1?150:250;
+  const changed=()=>Object.keys(fields).filter(key=>read(key+task)!==current().base[key]);
+  function warning() {
+    const keys=changed();
+    const message=keys.length ? '另一页已更新'+keys.map(k=>fields[k]).join('和')+'。本页内容已保留，冲突字段不会覆盖新版。离开写作前请复制需要保留的内容。' :
+      current().unsaved.size?'草稿未能保存，请先复制本页内容再离开。':'';
+    return message ? '<p class="ac-fallback">'+message+'</p>'+(keys.length?btn('latest','载入最新内容','ac-link'):'') : '';
+  }
+  function refreshWarning() {
+    const box=main.querySelector('.ac-conflict');
+    if (!box) return;
+    const html=warning();
+    if (box.innerHTML!==html) box.innerHTML=html;
+  }
+  function stale() {
+    if (!changed().length) return false;
+    refreshWarning();
+    toast('另一页已更新，本页内容已保留。请先核对草稿。');
+    return true;
+  }
+  function save(field) {
+    const d=current(), value=field==='draft'?d.text:d.prompt;
+    const latest=read(field+task);
+    if (latest!==value && latest!==d.base[field]) {
+      d.unsaved.add(field);
+      refreshWarning();
+      return false;
+    }
     try {
-      write('draft'+task,current().text);
-      write('prompt'+task,current().prompt);
-    } catch { toast('存储空间不足，草稿仅保留在本页。'); }
+      if (value!==latest) write(field+task,value);
+      d.base[field]=value;
+      d.unsaved.delete(field);
+    } catch { d.unsaved.add(field); }
+    refreshWarning();
+    return !d.unsaved.has(field);
+  }
+  function onStorage(e) {
+    if (e.key===null || e.key===prefix+'draft'+task || e.key===prefix+'prompt'+task) refreshWarning();
+  }
+  function beforeExit(e) {
+    if (drafts.some(d=>d.unsaved.size)) { e.preventDefault(); e.returnValue=''; }
+  }
+  window.addEventListener('storage',onStorage);
+  window.addEventListener('beforeunload',beforeExit);
+  function dispose() {
+    window.removeEventListener('storage',onStorage);
+    window.removeEventListener('beforeunload',beforeExit);
   }
   function local() {
     const {text,prompt}=current(), n=count(text), paras=text.trim().split(/\n\s*\n/).length;
@@ -410,21 +629,29 @@ function writing(api) {
   function submit() {
     const {text,prompt}=current();
     if (!prompt.trim() || !count(text)) { toast('请填写题目和英文作文'); return; }
-    const request='Assess IELTS Academic Writing Task '+task+'. Return {"scores":[6,6.5,7,6.5],"feedback":["...","...","...","..."],"edits":[{"from":"exact contiguous quote","to":"exact English replacement","why":"Chinese reason"}],"rewrite":"full improved English response"}. Scores 0-9 in 0.5 increments; scores and feedback in order '+(task===1?'Task Achievement':'Task Response')+', Coherence and Cohesion, Lexical Resource, Grammatical Range and Accuracy. Mark errors and unnatural translated expressions sentence by sentence using non-overlapping exact source excerpts. Include synonym upgrades. Rewrite at the target band, preserving the student’s position and evidence. For very short samples be clear about uncertainty.';
-    api.ask(request,{task,prompt,target,text},
-      r=>r.scores?.length===4 && r.scores.every(s=>Number.isFinite(s)&&s>=0&&s<=9) && r.feedback?.length===4 && r.feedback.every(str) && Array.isArray(r.edits) && str(r.rewrite),
-      local,(r,real)=>{
-        initial=text; review=r; ai=real; applied=0; changes=positionEdits(text,r.edits);
+    const complete=count(text)>=min();
+    const request='Review Academic Writing Task '+task+'. Give specific Chinese feedback, sentence-level corrections and lexical upgrades. Preserve the writer’s stance in an English rewrite. '+
+      (complete?'Put four tentative criterion estimates in scores, in criterion order, from 0 to 9 in 0.5 steps.':'This excerpt is too short to grade. Return scores:null.');
+    const example=text===examples[task-1];
+    api.ask(request,{task,prompt,target,text},r=>r?.scores==null || Array.isArray(r.scores),
+      local,(r,real,info)=>{
+        if (complete && real && r.scores) info.scores=r.scores;
+        initial=text; review={...r,evidence:info,feedback:real?r.feedback.map(f=>f.comment):r.feedback};
+        ai=real; applied=0; changes=positionEdits(text,r.edits);
         draw(); main.querySelector('.ac-results')?.scrollIntoView({block:'start'});
-      });
+      },{text,topic:prompt,skill:'writing_task'+task,band:Number(target),example});
   }
+
   function apply(i) {
+    if (stale()) return;
     const e=changes[i], d=current();
     if (!e || d.text.slice(e.start,e.end)!==e.from) return;
+    if (d.text.length+e.to.length-e.from.length>12000) return toast('替换后将超过草稿长度限制，请先缩短原文。');
     d.text=d.text.slice(0,e.start)+e.to+d.text.slice(e.end);
     changes.splice(i,1);
     for (const c of changes.slice(i)) { c.start+=e.to.length-e.from.length; c.end+=e.to.length-e.from.length; }
-    applied++; save(); draw(); toast('已替换到草稿');
+    applied++; const saved=save('draft'); draw();
+    toast(saved?'已替换到草稿':'已在本页替换，请复制保留草稿。');
   }
   function highlight() {
     const {text}=current();
@@ -436,14 +663,16 @@ function writing(api) {
   }
   function results() {
     if (!review) return '';
+    const r=review.evidence;
     return `<section class="ac-card ac-results">
-      <div class="ac-row"><h2>四维复盘${ai?' · '+(Math.round(review.scores.reduce((s,x)=>s+x,0)/2)/2).toFixed(1):''}</h2>${badge(ai)}</div>
-      ${note(ai?'基于提交原稿估分，仅供练习参考。':'本地规则检查与范例对照。接入 AI 后可获得个人估分和全文改写。')}
-      <div class="ac-scores">${[task===1?'TA 任务完成':'TR 任务回应','CC 连贯衔接','LR 词汇运用','GRA 语法'].map((t,i)=>'<div><h3>'+t+(ai?' · '+review.scores[i].toFixed(1):'')+'</h3><p>'+esc(review.feedback[i])+'</p></div>').join('')}</div>
+      <div class="ac-row"><h2>四维复盘${r.scores?' · 模型参考 '+(Math.round(r.scores.reduce((sum,x)=>sum+x,0)/2)/2).toFixed(1):''}</h2>${badge(ai)}</div>
+      ${reviewStatus(r)}${note(r.scores?'模型依据提交原稿估算，供练习参考，不代表官方成绩。':ai?'本次仅给出修改建议，不显示估分。':'按提交原文检查并与本地范例对照，不估分。')}
+      <div class="ac-scores">${review.feedback.map((message,i)=>commentary(r,i,message)).join('')}</div>
       <h3>逐句修改 · 已应用 ${applied} 处</h3><p class="ac-text ac-original" lang="en">${highlight()}</p>
-      ${changes.length ? changes.map((e,i)=>`<div class="ac-edit"><div><b>${i+1}. ${esc(e.from)}</b> → <strong>${esc(e.to)}</strong>${note(e.why)}</div>${btn('apply'+i,'原地替换')}</div>`).join('') : note(applied?'本轮建议已全部应用，可再次提交检查。':'暂无可直接替换的片段，请结合四维建议继续调整。')}
+      ${changes.length ? changes.map((e,i)=>`<div class="ac-edit"><div><b>${i+1}. ${esc(e.from)}</b> → <strong>${esc(e.to)}</strong>${note(e.why)}${citation(r.descriptors.find(d=>d.id===e.descriptorId))}</div>${btn('apply'+i,'原地替换')}</div>`).join('') : note(applied?'本轮建议已全部应用，可再次提交检查。':'暂无可直接替换的片段，请结合四维建议继续调整。')}
+      ${evidencePanel(r)}
       ${review.rewrite?`<div class="ac-compare"><div><h3>提交原稿</h3><p class="ac-text" lang="en">${esc(initial)}</p></div>
-        <div><h3>${ai?'目标 '+target+'+ 改写':'示例题 · 范文节选'}</h3><p class="ac-text" lang="en">${esc(review.rewrite)}</p></div></div>`:note('当前使用自拟题目。本地模式仅为内置题提供范文。')}
+        <div><h3>${ai?'模型改写参考':'示例题 · 范文节选'}</h3><p class="ac-text" lang="en">${esc(review.rewrite)}</p></div></div>`:note('当前使用自拟题目。本地模式仅为内置题提供范文。')}
       ${btn('back','返回草稿')}</section>`;
   }
   function view() {
@@ -451,6 +680,7 @@ function writing(api) {
     return `
       <div class="ac-toolbar"><div role="group" aria-label="练习类型" class="ac-tabs">${[1,2].map(t=>tab('t'+t,'Task '+t,task===t)).join('')}</div>
       <label class="ac-inline">目标分<select aria-label="目标分" name="target">${['5.5','6.0','6.5','7.0','7.5','8.0','8.5','9.0'].map(v=>'<option '+(v===target?'selected':'')+' value="'+v+'">'+v+'+</option>').join('')}</select></label></div>
+      <div class="ac-conflict" role="alert">${warning()}</div>
       <div class="ac-grid ac-writing"><article class="ac-card">
         <label>作文题目<textarea name="prompt" lang="en" rows="${task===1?8:4}" maxlength="3000" placeholder="粘贴雅思写作题目…">${esc(prompt)}</textarea></label>
         <label>英文草稿<textarea name="draft" lang="en" rows="10" maxlength="12000" placeholder="Write your answer here…">${esc(text)}</textarea></label>
@@ -465,23 +695,34 @@ function writing(api) {
   }
   function input(e) {
     if (e.name==='target') target=e.value;
-    if (e.name==='draft') current().text=e.value;
-    if (e.name==='prompt') current().prompt=e.value;
-    save(); review=null;
+    else if (e.name==='draft') { current().text=e.value; save('draft'); }
+    else if (e.name==='prompt') { current().prompt=e.value; save('prompt'); }
+    else return;
+    review=null;
     main.querySelector('.ac-results')?.remove();
     main.querySelector('.ac-count').textContent=count(current().text)+' / '+min()+' words';
   }
-  return {view,input,action(a) {
-    if (a==='t1' || a==='t2') { if (task!==+a[1]) { task=+a[1]; review=null; draw(); } }
+  return {view,input,dispose,action(a) {
+    if (a==='t1' || a==='t2') {
+      if (task!==+a[1]) {
+        stale();
+        task=+a[1]; review=null; draw();
+      }
+    }
+    if (a==='latest') {
+      if (!confirm('载入最新题目和草稿将替换本页当前内容，请先复制需要保留的文字。继续吗？')) return;
+      drafts[task-1]=load(); review=null; draw();
+    }
     if (a==='submit') submit();
     if (a==='example') {
-      if (current().text && !confirm('用练习片段替换当前草稿？')) return;
-      current().text=task===1?'The share of commuters using the bus increased up to 35% in 2020. More and more people cycled to work.':'In my opinion, I think cars are very important for a lot of people. However, we should discuss about the impact of traffic on air quality.';
-      review=null; save(); draw();
+      if (stale() || (current().text && !confirm('用练习片段替换当前草稿？')) || stale()) return;
+      current().text=examples[task-1];
+      review=null; save('draft'); draw();
     }
     if (a.startsWith('apply')) apply(+a.slice(5));
     if (a==='back') main.querySelector('[name=draft]').focus();
   }};
+
 }
 
 function generate(api) {
