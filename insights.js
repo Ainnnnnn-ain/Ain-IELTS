@@ -110,14 +110,18 @@ export function insightSelection(items,indices) {
   return {chosen,min,valid:!!min && chosen.length>=min && chosen.length<=5}
 }
 
-function choose(dialog,{mistakes,missed},start) {
+function choose(dialog,{mistakes,missed},start,{lab,provider}) {
   const min=Math.min(3,mistakes.length)
   const body=dialog.querySelector('.in-body')
   if(!min){
     body.innerHTML=empty(missed?'今天的错词已不在当前词库中。':'今天还没有错词。答错或选「不认识」的词会出现在这里。')
     return
   }
-  body.innerHTML=`<p class="in-guide">${min<3?`今天可练 ${min} 个错词，全部选中即可开始。`:'每轮选 3–5 个错词，再点下方的练习方式。'}
+  body.innerHTML=`${lab?`<div class="wl-invite"><strong>用今天的错词出题</strong>
+    <p>每组最多 8 个词，自动分组。${provider?'联网时将发送本组英文词，可能产生费用。':'在本机生成练习。'}</p>
+    <div><button type="button" class="btn light" data-lab="reading">${icon('book',16)}短阅读</button>
+    <button type="button" class="btn light" data-lab="speaking">${icon('hear',16)}口语串题</button></div></div>`:''}
+    <p class="in-guide">${min<3?`今天可练 ${min} 个错词，全部选中即可开始。`:'每轮选 3–5 个错词，再点下方的练习方式。'}
     ${missed>mistakes.length?`另有 ${missed-mistakes.length} 个词已不在词库中。`:''}</p>
     <div class="in-choices" role="group" aria-label="选择今日错词">${mistakes.map((entry,i)=>`<label>
       <input type="checkbox" value="${i}" ${i<min?'checked':''}>
@@ -127,6 +131,11 @@ function choose(dialog,{mistakes,missed},start) {
   footer.innerHTML=`<p role="status"></p><div role="group" aria-label="开始练习">${kinds.map(([kind,image,name])=>
     `<button type="button" data-practice="${kind}" class="btn${kind==='spell'?'':' light'}">${icon(image,16)}${name}</button>`).join('')}</div>`
   dialog.append(footer)
+  for(const button of body.querySelectorAll('[data-lab]'))button.onclick=()=>{
+    if(!dialog.open)return
+    dialog.close()
+    lab(button.dataset.lab)
+  }
   const inputs=[...body.querySelectorAll('input')]
   function sync(){
     const indices=new Set(inputs.filter(input=>input.checked).map(input=>Number(input.value)))
@@ -241,7 +250,7 @@ export function openInsights(tab,s,deck,today,callbacks={}) {
     callbacks.practice(kind,selected)
   }
   if(tab==='weekly') dialog.querySelector('.in-body').innerHTML=weekly(stats)
-  if(tab==='mistakes') choose(dialog,stats,start)
+  if(tab==='mistakes') choose(dialog,stats,start,callbacks)
   if(tab==='repeated') repeated(dialog,stats.repeated,start,callbacks.delay)
   document.body.append(dialog)
   dialog.showModal()

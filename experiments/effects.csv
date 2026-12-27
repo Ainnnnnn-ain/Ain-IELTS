@@ -1,0 +1,9 @@
+stratum,metric,queries,higher,equal,lower,deltaPP,lo,hi
+uniform,S,40,1,39,0,1.25,0,3.75
+uniform,X,40,1,38,1,0,-3.75,3.75
+linked,S,24,0,24,0,0,0,0
+linked,X,24,0,24,0,0,0,0
+mixed,S,24,1,20,3,-4.17,-12.5,4.17
+mixed,X,24,4,14,6,-4.17,-16.67,8.33
+all,S,88,2,83,3,-0.57,-2.84,1.7
+all,X,88,5,76,7,-1.14,-5.11,2.84

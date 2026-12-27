@@ -1,6 +1,6 @@
 # Ain IELTS 使用手册
 
-[桌面首页](desktop.jpg) · [手机首页](mobile.jpg) · [设置目标](settings.jpg) · [备考计划](plan.jpg) · [场景地图](chapters.jpg) · [夜间模式](night.jpg) · [单词卡](card.jpg) · [口语陪练](speaking.jpg) · [作文批改](writing.jpg)
+[桌面首页](desktop.jpg) · [手机首页](mobile.jpg) · [设置目标](settings.jpg) · [备考计划](plan.jpg) · [场景地图](chapters.jpg) · [夜间模式](night.jpg) · [单词卡](card.jpg) · [口语陪练](voice/word-session.jpg) · [作文批改](writing.jpg)
 
 ![Ain IELTS 今日学习](desktop.jpg)
 
@@ -134,12 +134,14 @@ set out  出发
 
 如开启模型，提交内容、命中的依据和薄弱项统计会发给所选服务。若引用缺失、编号不匹配或服务不可用，会回到本机练习。口语文字稿无法判断发音。不同页面同时编辑作文时若出现冲突，请先复制当前输入，再载入最新内容。
 
-- **口语**支持 Part 1 至 3。Part 2 有 1 分钟准备和 2 分钟回答计时。可打字或用浏览器语音识别，最多两轮追问。浏览器可能在线处理语音。陪练收到文字稿，只能给发音练习建议，不能据此测量真实发音。
+- **口语**支持 Part 1 至 3，最多两轮追问。可用 1 分钟准备和 2 分钟作答练习 Part 2，其他部分也可以选用计时器。麦克风要手动开启。正在识别时可[暂停](voice/speech-part2-paused.png)、继续或重录，手工修改转写会停止本次识别。若浏览器不支持或拒绝授权，可以直接打字。浏览器可能在线处理语音。本站不保存录音。提交后可对照[原句与建议](voice/line-review.jpg)，连贯、词汇、语法和发音自查各有学习依据。仅凭文字无法判断真实发音。
 - **写作**支持 Academic Task 1 和 Task 2。可以更改题目、目标分，载入练习片段，检查表达并逐项替换到草稿。Task 1 采用 TA，Task 2 采用 TR，两者均含 CC、LR、GRA。
-- **智能出题**按今天错过的词分组，一次最多 8 个，可选短篇阅读或口语串题。没有错词时可用示例词试练。
-- **本地模式**使用内置题目、规则、范文和示例复盘。接入模型后，可按自己的内容获得反馈、估分、改写和新练习。练习估分仅作参考。
+- **智能出题**可从首页的[今日错词练习](voice/word-entry.jpg)或错题本直接开始。今天全部错词每 8 个自动分组，勾选仅用于下方三项练习。点[短阅读](voice/word-reading.jpg)核对词义与出处，或点「口语串题 → 练这一题」进入对应 Part。复盘里可看是否用了提示词，再答原题。没有错词时，进「AI 陪练 → 智能出题」可用示例词试练。联网出题只把本组英文词作为学习数据发给已启用的模型。
+- **本地模式**使用内置题目、规则、范文和示例复盘。接入模型后，可按自己的内容获得反馈、逐句改写和新练习。只有写作提供参考估分。
 
 点顶栏「接入 AI」，选择 DeepSeek、OpenAI 或自定义 HTTPS 兼容服务，填写可用模型和自己的 Key。请求由浏览器直发到所选服务的 `/chat/completions`，可能计费。服务需允许浏览器跨域请求。连接失败可继续本地练习。Key 仅保存在当前浏览器的 localStorage，使用共用设备时请在设置中删除密钥。只在可信页面和设备输入密钥。
+
+模型名可改。新设置使用 [DeepSeek](https://api-docs.deepseek.com/) 的 `deepseek-flash` 或 [OpenAI](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) 的 `gpt-4o-mini`。旧设置保留原有模型名。如旧名称不可用，请先核对服务商的可用模型和费用。
 
 ## 运行与验证
 
@@ -159,4 +161,4 @@ node offline.mjs
 
 三条命令分别执行单元测试、生成静态站点、重新打包单文件版。开发服务运行时，可在已装 Python Playwright 和 Chromium 的环境另开终端运行 `python3 tests/browser.py`。该测试使用隔离的浏览器环境，不调用付费服务。
 
-[本次词汇升级验收](verification-20261227-vocabulary.md) · [五阶段验收和操作截图](verification-20261227-goal.md) · [前版换机演练](verification-20261227.md)
+[语音与错词验收](verification-20261228-voice.md) · [词汇升级验收](verification-20261227-vocabulary.md) · [五阶段验收和操作截图](verification-20261227-goal.md) · [前版换机演练](verification-20261227.md)

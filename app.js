@@ -154,10 +154,13 @@ function header(){
   <nav aria-label="主导航">${navs.map(([v,i,t])=>button(v,icon(i,18)+t,'navbtn '+(active===v?'sel':''))).join('')}</nav>
   <div class="tools">${button('api',icon('key',17)+esc(coachProvider()||'接入 AI'),'api')}${tool('theme',s.theme==='dark'?'sun':'moon','切换主题')}</div></div>`
 }
-const ctx=()=>({toast,study:()=>s,speak:(...args)=>speak(...args).catch(()=>toast('此设备缺少英文语音，请安装系统英语语音包')),navigate:go,mistakes:s.wrongDays[day()]?.slice()||[]})
+const ctx=()=>({toast,stopSound,deck,openSpeaking:seed=>go('speaking',{seed}),study:()=>s,speak:(...args)=>speak(...args).catch(()=>toast('此设备缺少英文语音，请安装系统英语语音包')),navigate:go,mistakes:s.wrongDays[day()]?.slice()||[]})
 window.addEventListener('coachchange',header)
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e})
-function go(next='home'){
+function openLab(instant){
+  if(fresh(true))go('generate',{instant})
+}
+function go(next='home',options={}){
   if(personalUrl){URL.revokeObjectURL(personalUrl);personalUrl=null}
   if(next!=='home'&&view==='home')trail()
   if(next==='home'&&window.history.state?.training)window.history.replaceState(null,'')
@@ -169,7 +172,7 @@ function go(next='home'){
     dispose=journey(main,s,{go,persist,fresh,record,toast,evidence,references,open:next==='challenge'})
   }else if(modes.includes(view)){
     main.innerHTML=`<div class="tabs">${modes.map((m,i)=>button(m,modesCN[i],'navbtn '+(view===m?'sel':''))).join('')}</div><div id="coach"></div>`
-    dispose=renderCoach($('#coach'),view,ctx())
+    dispose=renderCoach($('#coach'),view,{...ctx(),...options})
   }else main.innerHTML=({home,classic:map,profile:()=>calendarPage(s,day(),day().slice(0,4)),games:practice,library,errors:mistakes}[view]||home)()
 }
 function trail(){
@@ -262,7 +265,7 @@ function popup(title,body){
 }
 function mistakes(){
   const bad=errors()
-  return pageTitle('TRY AGAIN','错题本','答错的词会自动加入下一轮练习，掌握后移出。')+`<div class="box"><div class="actions mistakeLinks">${button('daily-errors','今日错词练习')}${button('repeated','反复错词与回测','btn light')}${button('weekly','查看学习周报','textbtn')}</div>${bad.length?button('retry','复习 '+bad.length+' 个错词 '+icon('right')):'暂时没有错题，去练习场试一试吧。'}${bad.map(w=>`<div class="wordrow"><b>${esc(w.word)}</b> ${esc(w.zh)}<small>错 ${s.errors[id(w)]} 次</small></div>`).join('')}</div>`
+  return pageTitle('TRY AGAIN','错题本','答错的词会自动加入下一轮练习，掌握后移出。')+`<div class="box"><div class="actions mistakeLinks">${button('daily-errors','今日错词练习')}${s.wrongDays[day()]?.length?button('lab:reading','错词短阅读','btn light')+button('lab:speaking','错词口语串题','btn light'):''}${button('repeated','反复错词与回测','btn light')}${button('weekly','查看学习周报','textbtn')}</div>${bad.length?button('retry','复习 '+bad.length+' 个错词 '+icon('right')):'暂时没有错题，去练习场试一试吧。'}${bad.map(w=>`<div class="wordrow"><b>${esc(w.word)}</b> ${esc(w.zh)}<small>错 ${s.errors[id(w)]} 次</small></div>`).join('')}</div>`
 }
 
 
@@ -542,6 +545,7 @@ function renderSpread(n){
 }
 function insights(tab){
   openInsights(tab,s,deck(),day(),{
+    lab:openLab,provider:coachProvider(),
     practice:(kind,items)=>play(kind==='listen'?'dictate':kind,items),
     delay:(w,minutes)=>{
       if(!fresh(true))return false
@@ -866,6 +870,7 @@ document.addEventListener('click',async e=>{
       persist();return go()
     }
     case 'clear-spread':s.spread=null;persist();return go()
+    case 'lab':return openLab(arg)
     case 'daily-errors':return insights('mistakes')
     case 'weekly':case 'repeated':return insights(act)
     case 'personal':return $('#personal').click()

@@ -1,0 +1,208 @@
+q,c,querySense,queryPhrase,candidateSense,candidatePhrase,label,reason
+affordable,care,adj. 负担得起的,an affordable flat,n. 照护,medical care,X,照护与负担能力无关
+affordable,inexpensive,adj. 负担得起的,an affordable flat,adj. 价格低廉的,inexpensive alternative,S,价低与经济上可承担接近
+apartment,flat,n. 公寓,shared apartment,adj. 平坦的,flat terrain,X,平坦地形不是公寓
+apartment,heating,n. 公寓,shared apartment,n. 供暖,central heating,R,公寓的集中供暖设施
+apartment,rent,n. 公寓,shared apartment,v. 租用,rent a flat,R,租公寓是直接搭配
+barely,hardly,adv. 几乎不,barely visible,adv. 几乎不,hardly surprising,S,几乎不
+barely,scarcely,adv. 几乎不,barely visible,adv. 几乎不,scarcely enough,S,几乎不
+beset,inflation,v. 困扰,beset the industry,n. 通货膨胀,high inflation,R,通胀可具体困扰行业
+beset,plague,v. 困扰,beset the industry,n. 大规模灾害,a plague of locusts,X,蝗灾名词不表示困扰动作
+beset,saving,v. 困扰,beset the industry,n. 节省,a substantial saving,X,节省不能解释困扰
+breeze,ruffle,n. 微风,a sea breeze,v. 使起波纹,ruffle the surface of the lake,R,微风使水面起波纹
+breeze,wind,n. 微风,a sea breeze,n. 风,a strong wind,R,微风是风的弱强度类型
+brilliant,excellent,adj. 极出色的,brilliant idea,adj. 出色的,excellent facilities,S,评价事物出色
+brilliant,superb,adj. 极出色的,brilliant idea,adj. 极好的,superb performance,S,评价事物极好
+catalogue,menu,n. 目录,a library catalogue,n. 菜单,a restaurant menu,R,菜单与目录均按条目列举
+catalogue,rally,n. 目录,a library catalogue,n. 集会,a public rally,X,集会与目录无直接联系
+coalition,alliance,n. 联盟,form a coalition,n. 联盟,form an alliance,S,组成联盟
+coalition,party,n. 联盟,form a coalition,n. 政党,political party,R,政党可联合组阁
+comfortable,accommodation,adj. 舒适的,comfortable accommodation,n. 住处，住宿,student accommodation,R,舒适的住处构成原搭配
+comfortable,sofa,adj. 舒适的,comfortable accommodation,n. 沙发,a comfortable sofa,R,沙发是舒适的具体载体
+command,appeal,n. 命令,a direct command,n. 呼吁，恳求,an urgent appeal for help,R,呼吁与命令的语气可对比
+command,order,n. 命令,a direct command,v. 命令,order an evacuation,S,下令与命令可作动名改写
+command,plea,n. 命令,a direct command,n. 恳求,a plea for help,R,请求与命令的力度可对比
+complete,accomplish,v. 完成,complete a survey,v. 完成,accomplish a task,S,都可表完成任务但宾语受限
+complete,novice,v. 完成,complete a survey,n. 新手,a complete novice,X,新手搭配用的是完全的而非完成
+complete,utter,v. 完成,complete a survey,adj. 完全的,utter failure,X,完全的不是完成动作
+confuse,mystery,v. 使困惑,confuse readers,n. 谜团,an unsolved mystery,R,未解谜团可能引人困惑
+confuse,perplex,v. 使困惑,confuse readers,v. 使困惑,perplex even experts,S,使人困惑
+confuse,puzzle,v. 使困惑,confuse readers,n. 谜题,solve a puzzle,R,难题可引起困惑
+conspiracy,parcel,n. 阴谋,a conspiracy to commit fraud,n. 一块土地,a parcel of land,X,土地与阴谋无关
+conspiracy,plot,n. 阴谋,a conspiracy to commit fraud,n. 小块土地,a small plot of land,X,土地义的plot不是阴谋
+curl,approximately,v. 卷曲，缠绕,curl around a branch,adv. 大约，近似地,approximately half of,X,近似数量不是卷曲动作
+curl,coil,v. 卷曲，缠绕,curl around a branch,n. 线圈；一卷,a coil of wire,R,卷绕的结果可成线圈
+curl,flame,v. 卷曲，缠绕,curl around a branch,n. 火焰,an open flame,X,火焰未直接说明卷曲
+dawn,glimpse,n. 黎明,at dawn,n. 一瞥,catch a glimpse of wildlife,X,一瞥与昼夜时段无直接联系
+dawn,helicopter,n. 黎明,at dawn,n. 直升机,a rescue helicopter,X,直升机与黎明无直接联系
+decline,decrease,n. 下降，减少,a gradual decline in,n. 减少,a gradual decrease in demand,S,数量下降
+decline,fall,n. 下降，减少,a gradual decline in,n. 秋天,in the fall,X,秋天不是下降
+delicious,delectable,adj. 美味的,delicious meal,adj. 美味的,delectable desserts,S,形容食物美味
+delicious,lunch,adj. 美味的,delicious meal,n. 午餐,a packed lunch,R,午餐可用美味形容
+deplete,depletion,v. 耗尽,deplete natural resources,n. 耗竭,the depletion of natural resources,S,耗尽与耗竭可动名改写
+deplete,exhaust,v. 耗尽,deplete natural resources,n. 废气,vehicle exhaust,X,尾气不是耗尽动作
+deplete,resource,v. 耗尽,deplete natural resources,n. 资源,a valuable natural resource,R,资源是耗尽的直接宾语
+deposit,cheque,n. 押金，保证金,a refundable deposit,n. 支票,write a cheque,R,支票可用于支付押金
+deposit,sediment,n. 押金，保证金,a refundable deposit,n. 沉积物,river sediment,X,沉积物不是保证金
+deserve,decent,v. 值得,deserve praise,adj. 令人满意的,decent living conditions,X,居住条件好不表示值得
+deserve,merit,v. 值得,deserve praise,n. 价值,artistic merit,R,艺术价值可构成值得表扬的理由
+deserve,special,v. 值得,deserve praise,adj. 特别的,special attention,X,特别的本身不表示值得
+destiny,border,n. 命运,shape your own destiny,n. 边界,cross the border,X,国界与命运无关
+destiny,symmetry,n. 命运,shape your own destiny,n. 对称性,a line of symmetry,X,对称性不表示命运
+detect,movement,v. 察觉,detect early signs of damage,n. 运动,air movement,R,空气流动是可检测的现象
+detect,sight,v. 察觉,detect early signs of damage,v. 看见,sight land in the distance,R,看见是视觉察觉的一种方式
+detect,spot,v. 察觉,detect early signs of damage,n. 地点,a popular tourist spot,X,旅游地点不是发现动作
+diminish,decline,v. 减弱,diminish in importance,n. 下降，减少,a gradual decline in,S,重要性减弱可改写为重要性下降
+diminish,decrease,v. 减弱,diminish in importance,n. 减少,a gradual decrease in demand,S,程度下降可动名改写
+diminish,wane,v. 减弱,diminish in importance,v. 逐渐减弱,wane in popularity,S,程度逐渐减弱
+disease,contract,n. 疾病,chronic disease,v. 感染,contract a disease,R,感染疾病是动宾关系
+disease,illness,n. 疾病,chronic disease,n. 疾病,mental illness,S,疾病或患病状态
+distinctive,characteristic,adj. 有特色的,distinctive feature,n. 特征,a distinctive characteristic,R,有特色的特征构成搭配
+distinctive,feature,adj. 有特色的,distinctive feature,n. 特征,natural feature,R,特征为原搭配中心名词
+distinctive,flavour,adj. 有特色的,distinctive feature,n. 味道,a distinctive flavour,R,独特风味可复用该形容词
+diversion,chaos,n. 改道,a traffic diversion,n. 混乱,traffic chaos,R,交通混乱可能引发改道
+diversion,traffic,n. 改道,a traffic diversion,n. 交通,urban traffic,R,交通改道是原搭配
+elegant,architecture,adj. 优雅的,elegant design,n. 建筑风格,traditional architecture,R,建筑风格可用优雅形容
+elegant,defect,adj. 优雅的,elegant design,n. 缺陷,a design defect,X,设计缺陷不说明优雅
+enquiry,accommodation,n. 询问，咨询,an enquiry about accommodation,n. 住处，住宿,student accommodation,R,咨询住宿是原搭配
+enquiry,checkout,n. 询问，咨询,an enquiry about accommodation,n. 退房,late checkout,R,延迟退房可作为住宿咨询内容
+explanation,account,n. 解释,scientific explanation,n. 叙述,historical account,R,叙述经过有别于解释原因
+explanation,narrative,n. 解释,scientific explanation,n. 叙述,a personal narrative,R,叙事与解释可作行文方式对比
+expose,reveal,v. 揭露,expose unsafe practices,v. 显示,reveal the cause,S,揭示事实或暴露问题
+expose,uncover,v. 揭露,expose unsafe practices,v. 揭露,uncover the truth,S,揭露隐情
+flame,dismiss,n. 火焰,an open flame,v. 解雇,dismiss an employee,X,解雇与火焰无关
+flame,fire,n. 火焰,an open flame,n. 火灾,a fire alarm,R,明火可引发火灾
+flat,apartment,adj. 平坦的,flat terrain,n. 公寓,shared apartment,X,公寓不是地势平坦
+flat,heating,adj. 平坦的,flat terrain,n. 供暖,central heating,X,供暖与地势无关
+flat,level,adj. 平坦的,flat terrain,n. 高度,water level,X,水位高度不是地形平坦
+flat,rent,adj. 平坦的,flat terrain,v. 租用,rent a flat,X,出租公寓用的是另一义项
+foreign,attract,adj. 外国的,foreign investment,v. 吸引,attract foreign investment,R,吸引外国投资可复用原搭配
+foreign,overseas,adj. 外国的,foreign investment,adj. 海外的,overseas markets,S,外国与海外可近义描述投资来源
+freedom,religion,n. 自由,political freedom,n. 宗教，信仰,freedom of religion,R,宗教自由为自由的具体类型
+freedom,yearn,n. 自由,political freedom,v. 渴望,yearn for freedom,R,渴望自由是直接搭配
+geographical,equitable,adj. 地理学的,geographical distribution,adj. 公平的,equitable distribution,X,分配公平并非地理分布
+geographical,geographic,adj. 地理学的,geographical distribution,adj. 地理的,geographic location,S,同一地理形容词的两种形式
+goal,contribution,n. 目标,career goal,n. 贡献,positive contribution,X,贡献不是目标
+goal,objective,n. 目标,career goal,n. 目标,a long-term objective,S,职业目标与长期目标中的目标
+haunt,difficulty,v. 长期困扰,haunt the survivors,n. 困难,considerable difficulty,X,一般困难没有持续萦绕义
+haunt,reel,v. 长期困扰,haunt the survivors,v. 因打击而摇晃,reel from the shock,R,震惊与持续困扰可对比创伤反应
+haunt,trouble,v. 长期困扰,haunt the survivors,n. 困难,financial trouble,X,财务困难不是长期困扰动作
+implicit,storehouse,adj. 未明说的,implicit assumption,n. 仓库,a grain storehouse,X,仓库与隐含义无关
+implicit,vent,adj. 未明说的,implicit assumption,n. 通风孔,an air vent,X,通风口与隐含义无关
+infection,immune,n. 感染,chronic infection,adj. 免疫的,immune to infection,R,对感染免疫是直接搭配
+infection,immunity,n. 感染,chronic infection,n. 免疫力,immunity to infection,R,免疫力与抵御感染直接相关
+intuition,dilemma,n. 直觉,trust your intuition,n. 困境,face an ethical dilemma,X,道德困境不是直觉
+intuition,notice,n. 直觉,trust your intuition,n. 通知,give advance notice,X,提前通知与直觉无关
+journey,arduous,n. 旅程,a long bus journey,adj. 费力的,arduous journey,R,艰苦旅程是另一种修饰
+journey,travel,n. 旅程,a long bus journey,v. 旅行，行进,travel long distances,R,旅行是旅程中的行动
+journey,trip,n. 旅程,a long bus journey,v. 绊倒,trip over a cable,X,绊倒不是旅程
+journey,underground,n. 旅程,a long bus journey,n. 地铁,a journey on the underground,R,地铁旅程是同类交通场景
+lately,anyway,adv. 最近,lately discovered,adv. 不管怎样,anyway it worked,X,不管怎样不是最近
+lately,recently,adv. 最近,lately discovered,adv. 最近,recently published,S,近来
+lawyer,attorney,n. 律师,consult a lawyer,n. 律师,a defence attorney,S,均指律师
+lawyer,clause,n. 律师,consult a lawyer,n. 条款,a clause in the contract,R,律师审查合同条款
+light,illuminate,v. 照亮,light a dark corridor,v. 照亮,illuminate the streets,S,照亮场所
+light,switch,v. 照亮,light a dark corridor,n. 开关,a light switch,R,开关控制照明
+lobby,foyer,n. 门厅，大堂,a hotel lobby,n. 门厅,the hotel foyer,S,酒店门厅
+lobby,hall,n. 门厅，大堂,a hotel lobby,n. 门厅,an entrance hall,S,建筑入口大厅
+loll,lounge,v. 懒散地躺着,loll on the sofa,n. 休息室,an airport lounge,X,机场休息室不是懒散地躺
+loll,poverty,v. 懒散地躺着,loll on the sofa,n. 贫困,extreme poverty,X,贫困和躺姿无关
+loll,sofa,v. 懒散地躺着,loll on the sofa,n. 沙发,a comfortable sofa,R,沙发为原动作发生处
+loth,loath,adj. 不愿意的,loth to leave,adj. 不情愿的,loath to admit defeat,S,不情愿的拼写变体
+loth,reluctant,adj. 不愿意的,loth to leave,adj. 不情愿的,reluctant to change,S,不愿做某事
+ludicrous,absurd,adj. 可笑的,ludicrous suggestion,adj. 荒谬的,absurd claim,S,荒谬可笑
+ludicrous,ridiculous,adj. 可笑的,ludicrous suggestion,adj. 荒谬的,ridiculous price,S,荒谬可笑
+meditate,author,v. 沉思,meditate on the meaning of life,n. 作者,the author of a report,X,作者不说明沉思
+meditate,nuance,v. 沉思,meditate on the meaning of life,n. 细微差别,a subtle nuance of meaning,X,细微差别不能说明沉思动作
+mitigate,alleviate,v. 减轻,mitigate the effects of drought,v. 缓解，减轻,alleviate pressure on,S,减轻负面影响
+mitigate,ease,v. 减轻,mitigate the effects of drought,n. 容易；轻松,with ease,X,轻松地不是缓解动作
+mitigate,reduce,v. 减轻,mitigate the effects of drought,v. 减少,reduce carbon emissions,S,减少负面影响
+modern,contemporary,adj. 现代的,modern technology,n. 同时代的人,a close contemporary of the poet,X,同时代的人不是现代的
+modern,forerunner,adj. 现代的,modern technology,n. 前身,a forerunner of modern computers,R,现代技术与其前身可作对比
+modern,transform,adj. 现代的,modern technology,v. 使彻底改变,transform public transport,X,改造交通没有直接表达现代特征
+moment,instant,n. 瞬间,a moment of silence,n. 瞬间,an instant of hesitation,S,很短的时间
+moment,minute,n. 瞬间,a moment of silence,n. 分；片刻,at the last minute,R,一分钟和一瞬间的长度有别
+monopoly,control,n. 垄断,a monopoly on rail services,v. 控制,control costs,R,垄断包含独占控制
+monopoly,exclusive,n. 垄断,a monopoly on rail services,adj. 独占的,exclusive access,R,独占是垄断的核心属性
+obstruct,block,v. 妨碍,obstruct the entrance,v. 阻塞,block the entrance,S,阻塞入口
+obstruct,grand,v. 妨碍,obstruct the entrance,adj. 宏伟的,grand entrance,X,入口宏伟与阻塞无关
+order,cheque,v. 命令,order an evacuation,n. 支票,write a cheque,X,支票与下令无关
+order,command,v. 命令,order an evacuation,n. 命令,a direct command,S,命令可在名动结构间改写
+order,respectively,v. 命令,order an evacuation,adv. 分别，依次,five and ten respectively,X,分别依次不是命令
+ornament,decoration,n. 装饰品,a decorative ornament,n. 装饰品,a festive decoration,S,装饰物
+ornament,jewelry,n. 装饰品,a decorative ornament,n. 珠宝首饰,a piece of jewelry,R,珠宝首饰是装饰品的一种
+overtime,burnout,n. 加班,work overtime,n. 职业倦怠,prevent burnout at work,R,加班是职业倦怠的可能原因
+overtime,satisfaction,n. 加班,work overtime,n. 满意,job satisfaction,X,工作满意与加班只有宽泛话题关系
+pause,hesitate,n. 暂停,a brief pause,v. 犹豫,hesitate to ask for help,R,犹豫可引发停顿
+pause,interruption,n. 暂停,a brief pause,n. 中断,a brief interruption,R,中断未必主动暂停
+pause,suspension,n. 暂停,a brief pause,n. 暂停,a temporary suspension,S,短暂暂停或停止
+peak,maximum,n. 峰值，最高点,reach a peak of,n. 最大量,a maximum of ten participants,S,达到峰值与达到最大值
+peak,summit,n. 峰值，最高点,reach a peak of,n. 山顶，顶峰,the summit of a mountain,R,山峰是数值峰顶的形象类比
+perspire,faint,v. 出汗,perspire freely,v. 昏倒,faint from exhaustion,R,劳累时昏倒与出汗可同时出现
+perspire,injure,v. 出汗,perspire freely,v. 使受伤,injure a knee,X,膝伤与出汗无直接联系
+perspire,sweat,v. 出汗,perspire freely,n. 汗,break out in a sweat,S,冒汗与出汗可通过短语改写
+pervert,distort,v. 歪曲，妨碍,pervert the course of justice,v. 歪曲,distort the facts,S,歪曲事实或公正
+pervert,manipulate,v. 歪曲，妨碍,pervert the course of justice,v. 操纵,manipulate the figures,R,操纵数字是歪曲的具体手法
+pinpoint,contamination,v. 准确找出,pinpoint the source of pollution,n. 污染,groundwater contamination,R,地下水污染为定位来源的对象
+pinpoint,pollutant,v. 准确找出,pinpoint the source of pollution,n. 污染物,a major air pollutant,R,污染物可用于追查污染源
+platform,camera,n. 平台,digital platform,n. 照相机,digital camera,X,相机和平台只共享数字修饰语
+platform,storage,n. 平台,digital platform,n. 存储,digital storage,X,数字存储与平台只共享修饰语
+poster,placard,n. 海报,a campaign poster,n. 标语牌,a protest placard,R,标语牌与海报都是宣传载体
+poster,publicity,n. 海报,a campaign poster,n. 宣传,a publicity campaign,R,宣传活动使用海报
+pressure,strain,n. 压力,work pressure,v. 竭力,strain to hear,X,竭力去听不表示工作压力
+pressure,succumb,n. 压力,work pressure,v. 屈从,succumb to pressure,R,屈从于压力是直接搭配
+pressure,thrive,n. 压力,work pressure,v. 蓬勃发展,thrive under pressure,R,压力下蓬勃发展是直接搭配
+priority,creation,n. 优先事项,a high priority,n. 创造；产生,job creation,X,创造本身不表示优先
+priority,precedence,n. 优先事项,a high priority,n. 优先,take precedence over cost,S,优先事项可改写为优先于其他事
+refrain,luck,v. 克制，避免,refrain from interrupting,n. 运气,a stroke of luck,X,幸运与克制无关
+refrain,poverty,v. 克制，避免,refrain from interrupting,n. 贫困,extreme poverty,X,贫困与克制无关
+reign,decade,v. 统治,reign for decades,n. 十年,over the past decade,X,十年只是时长不表示统治
+reign,regulation,v. 统治,reign for decades,n. 法规,environmental regulation,X,法规不是统治动作
+reign,rule,v. 统治,reign for decades,n. 规则,basic rule,X,规则不是统治动作
+remind,existence,v. 提醒,remind people of the risks,n. 存在,the existence of life,X,生命存在与提醒无关
+remind,prompt,v. 提醒,remind people of the risks,v. 促使，引起,prompt a debate,X,引发讨论不是提醒某人
+resilience,competence,n. 韧性,build resilience to climate change,n. 胜任能力,professional competence,X,胜任能力与气候韧性无直接联系
+resilience,leadership,n. 韧性,build resilience to climate change,n. 领导能力,strong leadership skills,X,领导技能与气候韧性无直接联系
+scarcely,barely,adv. 几乎不,scarcely enough,adv. 几乎不,barely visible,S,几乎不
+scarcely,hardly,adv. 几乎不,scarcely enough,adv. 几乎不,hardly surprising,S,几乎不
+shock,dismay,n. 震惊,a state of shock,v. 使惊愕不安,dismay local residents,R,使人惊愕与震惊有因果联系
+shock,reel,n. 震惊,a state of shock,v. 因打击而摇晃,reel from the shock,R,受到打击而摇晃是震惊反应
+shock,trauma,n. 震惊,a state of shock,n. 创伤,psychological trauma,R,心理创伤可能源自严重震惊
+smart,sting,v. 感到刺痛,smart from the sting,v. 使刺痛,sting the eyes,S,刺痛的感受与引发刺痛可转换视角
+smart,thumb,v. 感到刺痛,smart from the sting,n. 拇指,a sore thumb,X,拇指只是身体部位
+spark,controversy,n. 火花，闪现,a spark of creativity,n. 争议,spark controversy,R,火花比喻与引发争议均涉及触发
+spark,flash,n. 火花，闪现,a spark of creativity,v. 使闪烁,flash a warning light,X,闪灯动作不是灵感闪现
+spark,ignite,n. 火花，闪现,a spark of creativity,v. 点燃，引发,ignite a debate,R,火花与点燃共享触发隐喻
+spark,slight,n. 火花，闪现,a spark of creativity,adj. 轻微的,slight increase,X,轻微增加无灵感闪现义
+stabilize,outstrip,v. 使稳定,stabilize prices,v. 超过,outstrip supply,R,供不应求可导致价格难以稳定
+stabilize,steady,v. 使稳定,stabilize prices,adj. 平稳的，持续的,a steady increase,R,稳定价格与平稳增长可对比
+stabilize,supply,v. 使稳定,stabilize prices,v. 供给,supply clean water,X,供水与价格稳定无直接联系
+suggest,intimate,v. 提议,suggest an alternative,v. 暗示,intimate a preference,X,暗示偏好与提议不同
+suggest,propose,v. 提议,suggest an alternative,v. 建议,propose a solution,S,提出备选方案
+sunlight,curtain,n. 阳光,direct sunlight,n. 窗帘,a thick curtain,R,厚窗帘可阻挡阳光
+sunlight,sunshine,n. 阳光,direct sunlight,n. 阳光,bright sunshine,S,阳光
+tarnish,damage,v. 玷污,tarnish a reputation,n. 损害,environmental damage,R,损害声誉是可复用的名词结构
+tarnish,harm,v. 玷污,tarnish a reputation,n. 伤害,lasting harm,R,伤害可描述名誉受损结果
+tarnish,sour,v. 玷污,tarnish a reputation,v. 使恶化,sour relations between neighbours,R,损害名誉和关系恶化可对比
+terrific,excellent,adj. 极好的,terrific opportunity,adj. 出色的,excellent facilities,S,评价极好
+terrific,golden,adj. 极好的,terrific opportunity,adj. 极好的,golden opportunity,S,绝佳机会
+thrive,boom,v. 蓬勃发展,thrive under pressure,v. 迅速发展,boom during the summer,S,发展兴旺
+thrive,flourish,v. 蓬勃发展,thrive under pressure,v. 茁壮生长,flourish in warm climates,S,生长或发展兴旺
+tilt,incline,v. 使倾斜,tilt one's head,n. 斜坡,a gentle incline,R,倾斜角度与斜坡形状相关
+tilt,slope,v. 使倾斜,tilt one's head,n. 斜坡,a steep slope,R,倾斜角度与坡度相关
+tilt,trample,v. 使倾斜,tilt one's head,v. 踩踏,trample on the grass,X,践踏不表示倾斜
+track,path,n. 小径,walking track,n. 小路,walking path,S,步行小径
+track,progress,n. 小径,walking track,n. 进步,academic progress,X,学业进步不是小路
+track,trail,n. 小径,walking track,v. 落后,trail behind the leaders,X,落后不是小径
+train,commuter,n. 火车,a commuter train,n. 通勤者,a regular rail commuter,R,通勤者乘坐火车
+train,passenger,n. 火车,a commuter train,n. 乘客,a train passenger,R,乘客乘坐火车
+tuition,instruction,n. 教学，辅导,private tuition,n. 教导,language instruction,S,教学指导
+tuition,teaching,n. 教学，辅导,private tuition,n. 教学,online teaching,S,教学
+turbulent,shaky,adj. 动荡的,turbulent period,adj. 不稳固的,shaky foundations,R,动荡和基础不稳有稳定性联系
+turbulent,volatile,adj. 动荡的,turbulent period,adj. 不稳定的,volatile market,S,形势动荡或不稳
+undertaking,compose,n. 艰巨的任务,a major undertaking,v. 作曲,compose a melody,X,作曲不表示艰巨任务
+undertaking,project,n. 艰巨的任务,a major undertaking,n. 项目,research project,R,项目是任务的一种但未必艰巨
+vocational,degree,adj. 职业技能方面的,vocational training,n. 学位,university degree,R,职业训练与大学学位可对照路径
+vocational,training,adj. 职业技能方面的,vocational training,n. 培训,academic training,R,职业培训与学术培训是并列类型
+void,null,n. 空虚，空白,an emotional void,adj. 无效的,null and void,X,无效不是内心空虚
+void,trauma,n. 空虚，空白,an emotional void,n. 创伤,psychological trauma,R,创伤可能造成情感空虚

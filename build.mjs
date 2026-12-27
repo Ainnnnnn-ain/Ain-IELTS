@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto'
 
 const root = fileURLToPath(new URL('./', import.meta.url))
 export const assets = [
-  'index.html', 'app.js', 'study.js', 'calendar.js', 'trail.js', 'stages.js', 'stageQuestions.js', 'journey.js', 'rag.js', 'corpora.js', 'journey.css', 'reminders.js', 'continuity.js', 'insights.js', 'insights.css', 'focus.css', 'plan.js', 'plan.css', 'words.js', 'art.js', 'audio.js', 'coach.js',
+  'index.html', 'app.js', 'study.js', 'calendar.js', 'trail.js', 'stages.js', 'stageQuestions.js', 'journey.js', 'rag.js', 'corpora.js', 'journey.css', 'reminders.js', 'continuity.js', 'insights.js', 'insights.css', 'focus.css', 'plan.js', 'plan.css', 'words.js', 'art.js', 'audio.js', 'coach.js', 'wordLab.js', 'speakingFeedback.js', 'speech.css',
   'style.css', 'coach.css', 'valley.svg', 'icon.svg', 'icon-192.png', 'icon-512.png',
   'voice-gb.mp3', 'voice-us.mp3', 'manifest.webmanifest', 'sw.js'
 ]

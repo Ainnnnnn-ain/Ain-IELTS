@@ -1,8 +1,10 @@
+import {labCards,localLab,validLab,termRuns} from './wordLab.js'
+import {lineFeedback} from './speakingFeedback.js'
 import {coachEvidence,logWeakness} from './rag.js'
 
 // Text requests go straight to the selected provider. Keys never enter study data.
 const providers = {
-  deepseek: ['DeepSeek', 'https://api.deepseek.com/v1', 'deepseek-chat'],
+  deepseek: ['DeepSeek', 'https://api.deepseek.com', 'deepseek-flash'],
   openai: ['OpenAI', 'https://api.openai.com/v1', 'gpt-4o-mini'],
   custom: ['自定义', '', '']
 };
@@ -65,6 +67,7 @@ export function settings(ctx) {
         <label>服务商<select name="provider">${Object.entries(providers).map(([v,[n]]) => '<option value="'+v+'" '+(id===v?'selected':'')+'>'+n+'</option>').join('')}</select></label>
         ${url ? note('请求地址　'+url) : '<label>API 根地址<input name="base" type="url" value="'+esc(saved?.base)+'" placeholder="https://example.com/v1" required></label>'}
         <label>模型名称<input name="model" value="${esc(saved?.model || model)}" placeholder="填写服务商提供的模型名" required maxlength="150"></label>
+        ${id==='deepseek'&&saved?.model==='deepseek-chat'?note('已保留旧模型名。如遇请求失败，请确认费用后改填 deepseek-flash。'):''}
         <label>API Key<input type="password" name="credential" autocomplete="off" spellcheck="false" maxlength="1024" placeholder="${saved?.key ? '已保存，留空沿用' : '粘贴密钥'}"></label>
         ${note('密钥仅保存在当前浏览器的 localStorage，无法防范同源脚本或共用设备的其他使用者。只连接可信地址。')}
         <p class="ac-error" role="alert"></p>
@@ -93,7 +96,7 @@ export function settings(ctx) {
       const base=(url || f.elements.base.value).trim(), model=f.elements.model.value.trim();
       try { endpoint(base); }
       catch { error.textContent='请使用无账号、参数和片段的 HTTPS 服务地址。'; return; }
-      const key=f.elements.credential.value.trim() || (saved?.base===base && saved.key);
+      const key=f.elements.credential.value.trim() || ((saved?.base===base || (id==='deepseek' && saved?.base===base+'/v1')) && saved.key);
       if (!key || !model || /\s/.test(key)) { error.textContent='请填写模型和有效密钥。更换地址后须重新输入密钥。'; return; }
       update(() => {
         write(id,JSON.stringify({base,model,key}));
@@ -310,7 +313,7 @@ export function renderCoach(el, mode, ctx) {
             catch { ctx.toast('本次反馈已生成，薄弱项未能保存。'); }
           }
         } else if (reason) ctx.toast(reason);
-        done(result||demo(),!!result,info);
+        done(result||demo(),!!result,info,reason);
       } finally {
         clearTimeout(timeout);
         controller=null; main.inert=false; main.removeAttribute('aria-busy'); busy.hidden=true;
@@ -335,6 +338,7 @@ export function renderCoach(el, mode, ctx) {
     } else section.input?.(field);
   };
   api.draw();
+  if (mode==='generate' && ctx.instant) queueMicrotask(()=>{if (!closed) section.action('make');});
   return () => {
     closed=true;
     window.removeEventListener('coachchange',changed);
@@ -371,69 +375,319 @@ const topics = [
   ]
 ];
 
-function speaking(api) {
-  const {main,draw,toast}=api;
+// Each listening session owns its callbacks and its starting text. A later edit,
+// question or session invalidates that owner before the microphone is released.
+function speechPanel(api,readText,setText) {
+  const {main,toast}=api;
   const Recognition=window.SpeechRecognition || window.webkitSpeechRecognition;
-  let part=1, topic=pick(topics[0]), question=topic[1], rounds=[], answer='', phase='', end=0, timer, rec, result, ai, fromAI=false;
-  function stop() {
-    if (rec) {
-      rec.onresult=rec.onend=rec.onerror=null;
-      rec.abort(); rec=null;
+  const find=q=>main.querySelector(q), button=a=>find('[data-ac='+a+']');
+  const initial=Recognition?'录音需麦克风权限，浏览器可能联网转写。也可直接输入。':'浏览器不支持语音识别，请直接输入英文。';
+  const errors={
+    'not-allowed':'未获得麦克风权限。可在浏览器设置中允许，或直接输入。',
+    'service-not-allowed':'浏览器未允许语音识别，请直接输入。',
+    'audio-capture':'没有可用的麦克风，请检查设备，或直接输入。',
+    'language-not-supported':'当前设备暂不支持英文识别，请直接输入。',
+    network:'语音服务连接失败。请检查网络，或直接输入。',
+    'no-speech':'未检测到语音。请靠近麦克风重试，或直接输入。'
+  };
+  let active=null, previous=null, message=initial, failed=false;
+  let phase='', deadline=0, ticker, frozen=0, paused=false, resumeMic=false;
+  const timed=()=>phase==='prep'||phase==='talk';
+  const remaining=()=>paused?frozen:Math.max(0,deadline-performance.now());
+  function clockText() {
+    if (!phase) return '准备 1:00 · 作答 2:00';
+    if (phase==='done') return '计时结束';
+    const n=Math.ceil(remaining()/1000);
+    return (paused?'已暂停 · ':'')+(phase==='prep'?'准备 ':'作答 ')+Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+  }
+  function updateClock() {
+    const label=find('.ac-timer');
+    if (!label) return;
+    const time=clockText();
+    if (label.textContent!==time) label.textContent=time;
+    const control=button('timer');
+    control.textContent=phase==='prep'?'跳过准备':phase==='talk'?'结束计时':active?'开始计时':phase?'重新计时':'开始准备';
+    control.disabled=paused || !!active?.stopping;
+  }
+  function paint() {
+    const panel=find('.sr-panel');
+    if (!panel) return;
+    const stopping=!!active?.stopping;
+    const mode=stopping?'stopping':active?(active.started?'listening':'starting'):paused?'paused':failed?'error':'ready';
+    panel.dataset.state=mode;
+    const status=find('.sr-status');
+    if (status.textContent!==message) status.textContent=message;
+    const mic=button('mic'), pause=button('pause');
+    mic.disabled=stopping;
+    mic.hidden=!Recognition || (paused && resumeMic && !active);
+    mic.innerHTML=icon('mic')+' '+(stopping?'正在收尾':active?'停止录音':readText()?'接着录音':'开始录音');
+    pause.hidden=!active&&!paused&&!timed();
+    pause.disabled=stopping;
+    pause.innerHTML=paused?(resumeMic?icon('mic')+' 继续录音':icon('clock')+' 继续计时'):'暂停';
+    button('retake').hidden=!Recognition || (!active && !readText());
+    button('retake').disabled=stopping;
+    button('restore-take').hidden=previous===null;
+    button('restore-take').disabled=stopping;
+    button('hear').disabled=!!active;
+    for (const action of ['next','review']) {
+      const control=button(action);
+      if (control) control.disabled=!!active?.after;
     }
-    const mic=main.querySelector('[data-ac=mic]');
-    if (mic) mic.innerHTML=icon('mic')+' 语音输入';
+    find('.ac-count').textContent=count(readText())+' words';
+    updateClock();
   }
-  function dispose() { clearInterval(timer); stop(); }
-  function reset(p) {
-    dispose();
-    part=p; topic=pick(topics[p-1].filter(t => t!==topic));
-    question=topic[1]; rounds=[]; result=null; answer=phase=''; fromAI=false;
-    draw();
+  function status(text,warning=false) {
+    message=text; failed=warning; paint();
   }
-  function timing() {
-    const left=Math.max(0,Math.ceil((end-Date.now())/1000));
-    return phase==='done' ? '作答时间到' : phase ? (phase==='prep'?'准备 ':'作答 ')+Math.floor(left/60)+':'+String(left%60).padStart(2,'0') : '准备 1:00 · 作答 2:00';
+  function writeText(value) {
+    setText(value);
+    const field=find('textarea');
+    if (field && field.value!==value) {
+      field.value=value;
+      field.scrollTop=field.scrollHeight;
+    }
+  }
+  function disconnect(abort=true) {
+    const session=active;
+    if (!session) return;
+    active=null;
+    clearTimeout(session.timeout);
+    const rec=session.engine;
+    rec.onstart=rec.onresult=rec.onerror=rec.onend=null;
+    if (abort) { try { rec.abort(); } catch { /* Already released. */ } }
+  }
+  function unpause() {
+    if (paused && timed()) {
+      deadline=performance.now()+frozen;
+      ticker=setInterval(tick,200);
+    }
+    paused=resumeMic=false;
+  }
+  function freeze(withMic) {
+    if (timed()) frozen=remaining();
+    clearInterval(ticker); paused=true; resumeMic=withMic;
+  }
+  function finishClock() {
+    clearInterval(ticker);
+    if (phase) phase='done';
+    paused=resumeMic=false;
+  }
+  // stop() permits a final result before onend. Aborting here would discard
+  // the last sentence. Never send a partial transcript automatically on error.
+  function drain(after=null) {
+    const session=active;
+    if (!session) { after?.(); return; }
+    if (after) session.after=after;
+    if (session.stopping) { paint(); return; }
+    session.stopping=true;
+    status('正在接收最后一句…');
+    function timeout() {
+      if (active!==session) return;
+      disconnect();
+      status('没有收到结束信号。已保留现有文字，请核对后提交。',true);
+    }
+    session.timeout=setTimeout(timeout,2400);
+    try { session.engine.stop(); } catch { timeout(); }
   }
   function tick() {
-    if (Date.now()>=end) {
-      if (phase==='prep') { phase='talk'; end+=120000; toast('准备结束，开始两分钟作答'); }
-      if (Date.now()>=end) { phase='done'; dispose(); toast('时间到，请提交本轮回答'); }
+    if (!timed() || paused) return;
+    // Both phases share the same deadline even after a throttled callback.
+    const now=performance.now();
+    if (phase==='prep' && now>=deadline) {
+      phase='talk'; deadline+=120000;
+      if (now<deadline) toast('准备结束，开始两分钟作答');
     }
-    const label=main.querySelector('.ac-timer');
-    if (label) label.textContent=timing();
-    const b=main.querySelector('[data-ac=timer]');
-    if (b) {
-      b.textContent=phase==='prep'?'跳过准备':phase==='talk'?'结束计时':'重新计时';
-      b.setAttribute('aria-label',b.textContent);
-    }
+    if (now>=deadline) {
+      finishClock();
+      drain();
+      toast('作答时间到，请核对文字后提交');
+      paint();
+    } else updateClock();
   }
-  function clock() {
-    clearInterval(timer);
-    if (phase==='talk') { phase='done'; tick(); return; }
-    phase=phase==='prep'?'talk':'prep';
-    end=Date.now()+(phase==='prep'?60:120)*1000;
-    timer=setInterval(tick,250); tick();
+  function runClock(next) {
+    clearInterval(ticker);
+    phase=next;
+    deadline=performance.now()+(phase==='prep'?60000:120000);
+    ticker=setInterval(tick,200);
+    paint();
   }
-  function listen() {
-    if (rec) { rec.stop(); return; }
-    if (!Recognition) { toast('此浏览器不支持语音识别，请在下方输入文字。'); return; }
-    const input=main.querySelector('textarea'), previous=answer;
+  function toggleClock() {
+    if (paused || active?.stopping) return;
+    if (phase==='talk') { finishClock(); drain(); paint(); }
+    else runClock(phase==='prep'||active?'talk':'prep');
+  }
+  function listen(replace=false) {
+    if (!Recognition) return;
+    disconnect();
+    if (paused) unpause();
+    // Never feed the coach's own read-aloud into a new transcript.
+    if (api.stopSound) api.stopSound();
+    else window.speechSynthesis?.cancel?.();
+    const prior=readText();
     try {
-      rec=new Recognition();
-      rec.lang='en-GB'; rec.continuous=true; rec.interimResults=true;
-      rec.onresult=e => {
-        input.value=[previous,...Array.from(e.results,r=>r[0].transcript)].join(' ').trim().slice(0,5000);
-        update(input);
+      const engine=new Recognition();
+      const session=active={engine,started:false,stopping:false,heard:false,segments:[]};
+      engine.lang='en-GB'; engine.continuous=true; engine.interimResults=true;
+      function started() {
+        if (active!==session || session.started || session.stopping) return;
+        session.started=true;
+        if (phase==='prep' || (replace && phase==='talk')) runClock('talk');
+        status('正在听 · 实时转写中。手动修改会停止录音。');
+      }
+      engine.onstart=started;
+      engine.onresult=e=>{
+        if (active!==session || !e.results?.length) return;
+        started();
+        // Web Speech returns the complete current result list. An interim
+        // hypothesis may change repeatedly before becoming a final segment.
+        const parts=session.segments;
+        const first=Math.min(e.resultIndex||0,parts.length);
+        for (let i=first;i<e.results.length;i++) {
+          const row=e.results[i];
+          parts[i]={text:(row[0]?.transcript||'').trim(),final:row.isFinal};
+        }
+        parts.length=e.results.length;
+        const speech=parts.map(p=>p.text).filter(Boolean).join(' ').replace(/\s+([,.!?])/g,'$1');
+        if (!speech) return;
+        if (replace && !session.heard && prior) previous=prior;
+        session.heard=true;
+        const prefix=replace?'':prior;
+        writeText(prefix+(/\S$/.test(prefix)?' ':'')+speech);
+        if (readText().length>5000) {
+          disconnect();
+          status('转写已超过 5000 个字符。文字已保留，请缩短后提交。',true);
+        } else if (!session.stopping) {
+          status(parts.some(p=>!p.final)?'正在听 · 末句仍在识别，可随时停录。':'正在听 · 已转写，可继续说。');
+        } else paint();
       };
-      rec.onerror=()=>toast('没有识别到语音，请检查浏览器权限，或直接输入。');
-      rec.onend=()=>{ rec=null; stop(); };
-      rec.start();
-      main.querySelector('[data-ac=mic]').innerHTML=icon('mic')+' 停止识别';
-    } catch { stop(); toast('语音输入不可用，请直接输入。'); }
+      engine.onerror=e=>{
+        if (active!==session) return;
+        disconnect();
+        if (!timed()) paused=false;
+        resumeMic=false;
+        status((errors[e.error]||'语音识别中断，请重试或直接输入。')+' 已保留现有文字。',true);
+      };
+      engine.onend=()=>{
+        if (active!==session) return;
+        disconnect(false);
+        if (!session.stopping) {
+          freeze(true);
+          status('浏览器已结束识别。已保留文字，可点「继续录音」或直接修改。');
+        } else {
+          status(paused?'已暂停，文字已保留。':session.heard?'录音已停止，可核对并编辑文字。':'未收到新语音，原文已保留。');
+          if (replace && !session.heard && prior && session.after) {
+            status('本次重录未收到语音。原回答仍在，请核对后再提交。');
+          } else session.after?.();
+        }
+      };
+      status('等待麦克风授权与语音服务…');
+      engine.start();
+    } catch (error) {
+      disconnect();
+      status(error?.name==='NotAllowedError'?errors['not-allowed']:'无法开启语音输入。已保留原文，请直接输入。',true);
+    }
   }
-  function update(input) {
-    answer=input.value;
-    main.querySelector('.ac-count').textContent=count(answer)+' words';
+  function togglePause() {
+    if (active?.stopping) return;
+    if (!paused) tick();
+    if (active?.stopping) return;
+    if (paused) {
+      if (resumeMic) listen();
+      else { unpause(); status('计时已继续。'); }
+    } else if (active || timed()) {
+      freeze(!!active);
+      if (active) drain();
+      else status('计时已暂停。');
+    }
+  }
+  function edit(field) {
+    if (field.tagName!=='TEXTAREA') return;
+    const interrupted=!!active || resumeMic;
+    disconnect();
+    if (paused) { resumeMic=false; if (!timed()) paused=false; }
+    setText(field.value);
+    if (interrupted) status('已停止录音，保留手动修改的内容。');
+    else paint();
+  }
+  function finish(callback) {
+    finishClock();
+    paint();
+    drain(callback);
+  }
+  function reset() {
+    disconnect(); finishClock();
+    phase=''; previous=null; failed=false; message=initial;
+  }
+  function visibility() {
+    if (!document.hidden) { tick(); return; }
+    if (active && !active.stopping) togglePause();
+  }
+  function hide() {
+    if (!active) return;
+    disconnect();
+    freeze(true);
+    status('页面已离开，录音暂停。');
+  }
+  function beforeSettings(event) {
+    if (!active || !event.target.closest?.('[data-ac="settings"],[data-do="api"]')) return;
+    // A pending action must not be sent to a provider selected after that click.
+    active.after=null;
+    if (!active.stopping) togglePause();
+  }
+  document.addEventListener('click',beforeSettings,true);
+  document.addEventListener('visibilitychange',visibility);
+  window.addEventListener('pagehide',hide);
+  function dispose() {
+    reset();
+    document.removeEventListener('click',beforeSettings,true);
+    document.removeEventListener('visibilitychange',visibility);
+    window.removeEventListener('pagehide',hide);
+  }
+  function action(a) {
+    if (a==='timer') toggleClock();
+    if (a==='pause') togglePause();
+    if (a==='mic') { if (active) drain(); else listen(); }
+    if (a==='retake' && !active?.stopping) listen(true);
+    if (a==='restore-take' && previous!==null) {
+      disconnect(); writeText(previous); previous=null;
+      status('已还原重录前的回答。');
+    }
+  }
+  function panel() {
+    return '<section class="sr-panel" data-state="ready" aria-label="口语作答">'+
+      '<div class="ac-clock">'+icon('clock')+'<b class="ac-timer" role="timer">'+clockText()+'</b>'+
+        btn('timer','开始准备','ac-link')+'</div>'+
+      '<div class="sr-controls">'+btn('mic',icon('mic')+' '+(readText()?'接着录音':'开始录音'),'btn light',Recognition?'':'hidden')+
+        btn('pause','暂停','ac-link','hidden')+btn('retake',icon('swap')+' 重录','ac-link',Recognition&&readText()?'':'hidden')+
+        btn('restore-take','还原上次','ac-link','hidden')+'</div>'+
+      '<p class="sr-status" role="status" aria-live="polite">'+esc(initial)+'</p>'+
+      '<label class="sr-answer"><span>你的回答<small class="ac-count">'+count(readText())+' words</small></span>'+
+        '<textarea lang="en" rows="4" maxlength="5000" placeholder="用英语作答，转写文字也可以修改…">'+esc(readText())+'</textarea></label>'+
+      note(Recognition?'本站不上传或保存录音。启用 AI 后，提交时会发送本次练习文字。':'文字输入同样支持追问和复盘。')+'</section>';
+  }
+  return {panel,action,edit,finish,reset,dispose};
+}
+
+function speaking(api) {
+  const {main,draw,toast}=api;
+  const set=api.seed?.questions?.map(q=>['错词串题',q.question,'Could you give a specific example?',
+    'What would you change if you had another chance?',q.sample,['交代背景','说出具体细节','解释这件事对你的影响'],q.cue]);
+  let part=api.seed?.part||1, topic=set?.[part-1]||pick(topics[0]), question=topic[1], rounds=[], answer='', result, ai, fromAI=false;
+  const voice=speechPanel(api,()=>answer,value=>{answer=value;});
+  const drafts=new Map();
+  function reset(p) {
+    voice.reset();
+    if (api.stopSound) api.stopSound();
+    if (p!==part && !result && (answer || rounds.length)) drafts.set(part,{topic,question,rounds,answer,fromAI});
+    const saved=p!==part && drafts.get(p);
+    if (saved) ({topic,question,rounds,answer,fromAI}=saved);
+    else {
+      if (p===part && set) set[p-1]=null;
+      topic=set?.[p-1]||pick(topics[p-1].filter(t=>t!==topic));
+      question=topic[1]; rounds=[]; answer=''; fromAI=false;
+    }
+    drafts.delete(p); part=p; result=null;
+    draw();
   }
   function practice(data) {
     const text=data.rounds.map(r=>r.answer).join('\n');
@@ -444,40 +698,50 @@ function speaking(api) {
       '把重复的概括词换成具体动作，必要的主题词可以保留。',
       changes.length?'下方标出了可修改的表达，先朗读一遍，再比较替换前后的句子。':'回顾讲经历时的时态，试着用 because 或 although 衔接分句。',
       '文字稿无法判断发音。跟读示范，再录一遍，对比重音和意群停顿。'],
-      upgrades:changes.length ? changes.slice(0,6).map(e=>e.from+' → '+e.to+' · '+e.why)
-        : ['示例　I like it very much. → I’m really fond of it.','示例　I think… → The way I see it, …'],
       sample:topic[4]};
   }
   function submit(finish) {
     if (!count(answer)) { toast('先用英文回答这一题'); main.querySelector('textarea').focus(); return; }
-    dispose();
-    if (phase) phase='done';
+    if (answer.length>5000) { toast('请将本轮回答缩短至 5000 个字符以内。'); return; }
     const data={part,rounds:[...rounds,{question,answer}]};
     if (!finish) {
       api.ask('Ask one brief, relevant follow-up to the most recent answer for this Speaking Part. Return {"question":"..."}.',data,
         r => str(r.question) && !unsupportedClaim(r.question,answer,true), () => ({question:topic[rounds.length+2]}),
-        (r,real) => { rounds=data.rounds; question=r.question; fromAI=real; answer=''; draw(); main.querySelector('textarea').focus(); });
+        (r,real) => { voice.reset(); rounds=data.rounds; question=r.question; fromAI=real; answer=''; draw(); main.querySelector('textarea').focus(); });
     } else {
       const text=data.rounds.map(r=>r.answer).join('\n');
       const plan=api.study?.()?.plan;
       const band=plan?.targets?.speaking??plan?.score??7;
       const request='Review this speaking transcript. Give four criterion-specific practice suggestions in Chinese. '+
         'You have no audio. Do not estimate grades or evaluate pronunciation, pace or intonation. P must give a self-check exercise. Never cite P as a basis for text edits. '+
+        'Offer a natural spoken alternative for each sentence using exact verbatim quotes in the order spoken. Keep its meaning. Never span sentences or answers. '+
         'Use scores:null. Suggest conversational edits and a sample response in English to the first question in rewrite.';
       api.ask(request,data,r=>r?.scores==null,
         ()=>practice(data),(r,real,info)=>{
           rounds=data.rounds;
           result=real ? {
             tips:r.feedback.map(f=>f.comment),
-            upgrades:r.edits.map(e=>e.from+' → '+e.to+' · '+e.why+' [语料 '+e.descriptorId+']'),
             sample:r.rewrite
           } : r;
+          result.lines=lineFeedback(data.rounds,real?positionEdits(text,r.edits):[],info.descriptors);
           result.evidence=info;
           ai=real; draw(); main.scrollIntoView({block:'start'});
         },{text,skill:'speaking',topic:topic[0]+' '+topic[1],band});
     }
   }
 
+  function usage(){
+    if(!topic[6])return '';
+    const words=topic[6].split(' · ');
+    const text=rounds.map(r=>r.answer).join(' ');
+    const found=words.filter(w=>termRuns(text,[w]).length>1);
+    const missing=words.filter(w=>!found.includes(w));
+    return `<section class="wl-check"><h3>这次用到的词</h3>
+      <p>${found.length?esc(found.join(' · ')):'还没用到提示词'}</p>
+      ${missing.length?note('下一遍试试 '+missing.join(' · ')):''}
+      ${note('只核对文字稿中的原词，变形和用法请对照语境自查。')}
+      ${btn('retryPrompt',icon('mic')+' 再答原题','btn light')}</section>`;
+  }
   function view() {
     const tabs='<div role="group" aria-label="练习类型" class="ac-tabs">'+[1,2,3].map(p=>tab('p'+p,'Part '+p,p===part)).join('')+'</div>';
     const log=rounds.map((r,i)=>'<details '+(result?'open':'')+'><summary>第 '+(i+1)+' 轮回答</summary><p>'+esc(r.question)+'</p><p class="ac-text">'+esc(r.answer)+'</p></details>').join('');
@@ -485,9 +749,16 @@ function speaking(api) {
       <div class="ac-toolbar">${tabs} ${btn('new',icon('swap')+' 再练一题')}</div>
       <div class="ac-grid"><article class="ac-card"><div class="ac-row"><h2>口语复盘</h2>${badge(ai)}</div>
         ${note('依据文字稿练习。发音与真实语速需结合录音另行判断。')}
-        ${reviewStatus(result.evidence)}
+        ${usage()}${reviewStatus(result.evidence)}
         <div class="ac-scores">${result.tips.map((message,i)=>commentary(result.evidence,i,message)).join('')}</div>
-        ${result.upgrades.length?'<h3>口语化替换</h3>'+labels(result.upgrades):''}
+        <h3>逐句提升</h3>
+        ${result.lines.map((line,i)=>`<section class="sr-line">
+          <div class="ac-row"><small>第 ${line.round} 轮 · ${line.type}</small>
+            ${btn('listenLine:'+i,icon('sound')+' 听改写','ac-link')}</div>
+          <p class="sr-before" lang="en">${esc(line.original)}</p>
+          <p class="sr-after" lang="en">${esc(line.revised)}</p>
+          ${line.notes.map(n=>`<small>${n.change?'<span lang="en">'+esc(n.change)+'</span> · ':''}${esc(n.why)} ${esc(n.ref)}</small>`).join('')}
+        </section>`).join('')}
         ${evidencePanel(result.evidence)}${log}</article>
         <aside class="ac-card ac-tint"><h2>示范回答${part===2?' · 节选':''}</h2>
         <p class="ac-text">${esc(topic[1])}</p><p class="ac-en">${esc(result.sample)}</p>${btn('sample',icon('sound')+' 听示范')}</aside></div>`;
@@ -497,10 +768,9 @@ function speaking(api) {
         <div class="ac-row"><span class="ac-topic">${esc(topic[0])}　·　${rounds.length ? (fromAI?'AI 追问':'模拟追问'):'考官提问'}</span>
         ${btn('hear',icon('sound')+' 听题','ac-link')}</div>
         <h2 lang="en" class="ac-question">${esc(question)}</h2>
-        ${part===2 && !rounds.length ? labels(topic[5])+'<div class="ac-clock">'+icon('clock')+'<b class="ac-timer">'+timing()+'</b>'+btn('timer',phase==='done'?'重新计时':'开始准备','ac-link')+'</div>' : ''}
-        <label>你的回答<textarea rows="5" lang="en" maxlength="5000" placeholder="用英语作答，或点击下方语音输入…">${esc(answer)}</textarea></label>
-        <div class="ac-row">${btn('mic',icon('mic')+' 语音输入','ac-link')}<small class="ac-count">${count(answer)} words</small></div>
-        ${note(Recognition?'语音识别可能由浏览器在线处理，陪练只接收文字稿。':'当前浏览器暂不支持语音识别，可直接打字练习。')}
+        ${part===2 && !rounds.length ? labels(topic[5]) : ''}
+        ${topic[6]?`<div class="wl-focus"><b>试着用上</b> <span lang="en">${esc(topic[6])}</span></div>`:''}
+        ${voice.panel()}
         <div class="ac-actions">${rounds.length<2?btn('next','提交并追问 '+icon('arrow'),'btn'):''}${btn('review','结束并复盘',rounds.length<2?'btn light':'btn')}</div>
         ${log}</article>
         <aside class="ac-card ac-tint">
@@ -510,13 +780,22 @@ function speaking(api) {
           ${labels([['自然回答，保持两到三句。','补一个真实的小细节。','试试 I tend to… 开头。'],['准备时记下四个关键词。','按照时间线展开细节。','最后用感受收尾。'],['先表明观点，再说明原因。','举具体例子，考虑相反情形。','试试 That said, … 引入转折。']][part-1])}
           ${note('最多两轮追问，随时可以结束复盘。')}</aside></div>`;
   }
-  return {view, input:update, dispose, action(a) {
+  return {view, input:voice.edit, dispose:voice.dispose, action(a) {
     if (/^p[123]$/.test(a)) { if (+a[1]!==part) reset(+a[1]); return; }
-    if (a==='new') reset(part);
-    if (a==='timer') clock();
-    if (a==='mic') listen();
-    if (a==='next' || a==='review') submit(a==='review');
-    if (a==='hear' || a==='sample') { stop(); api.speak(a==='hear'?question:result.sample,'GB',1); }
+    if (a==='new') { reset(part); return; }
+    if (a==='retryPrompt' && result) {
+      voice.reset(); api.stopSound?.();
+      rounds=[]; question=topic[1]; answer=''; fromAI=false; result=null;
+      draw(); main.scrollIntoView({block:'start'}); return;
+    }
+    if (a.startsWith('listenLine:')) {
+      const line=result?.lines[Number(a.slice(11))];
+      if (line) api.speak(line.revised,'GB',1);
+      return;
+    }
+    voice.action(a);
+    if (a==='next' || a==='review') voice.finish(()=>submit(a==='review'));
+    if (a==='hear' || a==='sample') { api.speak(a==='hear'?question:result.sample,'GB',1); }
   }};
 }
 
@@ -740,77 +1019,96 @@ function writing(api) {
 }
 
 function generate(api) {
-  const {draw,main,toast}=api;
-  const words=Array.from(new Set((api.mistakes||[]).filter(str)));
-  const chunks=[];
-  for (let i=0;i<words.length;i+=8) chunks.push(words.slice(i,i+8));
-  if (!chunks.length) chunks.push(['sustain','habitat','impact','restore']);
-  let group=0, type='reading', result, ai;
-  const selected=()=>chunks[group];
-  function local() {
-    const list=selected().map(w=>'“'+w+'”').join(', ');
-    if (type==='speaking') return {
-      title:'Learning something new',text:'Try to use these expressions naturally across your answers: '+list+'.',
-      questions:[
-        {q:'Part 1 · How do you usually remember a new word?',a:'Mention one technique and a specific example.'},
-        {q:'Part 2 · Describe a time you learned something difficult. Explain what it was, what helped and how you felt.',a:'Use a chronological structure and one concrete detail about the challenge.'},
-        {q:'Part 3 · Should schools spend less time testing memory and more time teaching problem-solving?',a:'Consider both the value of basic knowledge and its practical application.'}
-      ]};
-    if (!words.length) return {
-      title:'Life along an urban river', text:'To restore a riverbank, local volunteers replaced a strip of concrete with native plants. Their roots held the soil in place, while the shaded water provided a habitat for young fish. A survey found more insects on the planted stretch than on an untreated stretch upstream. However, the team could not isolate the impact of planting from differences in water quality. To sustain the project, residents now monitor both sites every spring.',
-      questions:[
-        {q:'What did the volunteers remove?',a:'A strip of concrete.'},
-        {q:'True or False: The team proved that planting alone explained the insect counts.',a:'False. The sites also differed in water quality.'},
-        {q:'How often do residents monitor the river?',a:'Once a year, in spring.'}
-      ]};
-    return {
-      title:'The value of delayed recall',
-      text:'At a university language centre, two groups of learners received the same set of vocabulary cards. The cards featured '+list+'. One group read each card three times in a single session. The other read it once and then tried to recall its meaning on two separate days.\n\nWhen tested a week later, the second group remembered more items. Yet the researchers were cautious. Participants had chosen their own group, so those who opted for repeated practice may already have been more motivated. A follow-up study will assign students to groups at random.',
-      questions:[
-        {q:'What was identical for both groups?',a:'They received the same set of vocabulary cards.'},
-        {q:'How long after practice was recall tested?',a:'A week later.'},
-        {q:'Why were the researchers cautious about their findings?',a:'Participants chose their own group, so differences in motivation might have affected recall.'}
-      ]};
+  const {draw,main}=api;
+  const words=[...new Set(api.mistakes.filter(str).map(w=>w.trim().toLowerCase()))]
+  const chunks=[]
+  for(let i=0;i<words.length;i+=8)chunks.push(words.slice(i,i+8))
+  if(!chunks.length)chunks.push(['sustain','habitat','impact','restore'])
+  let group=0,type=api.instant||'reading',result,ai=false,rows=[],pending=false,serial=0,turn=0
+  const selected=()=>chunks[group]
+  async function make(){
+    if(pending)return
+    const job=++serial
+    const terms=selected()
+    const originalConfig=config()
+    pending=true
+    draw()
+    try{
+      const cards=await labCards(terms,api.deck())
+      if(serial!==job)return
+      const current=config()
+      if(originalConfig?.id!==current?.id || originalConfig?.model!==current?.model ||
+        originalConfig?.key!==current?.key || originalConfig?.url!==current?.url){
+        api.toast('设置已更改，请重新生成。')
+        return
+      }
+      rows=cards
+      const instruction=(type==='reading'?
+        'Write an original, connected IELTS-style English reading passage of 120 to 160 words. Use every target term verbatim in the body in a natural sentence. Give three different comprehension questions with brief answers grounded in the passage.':
+        'Write an original linked IELTS Speaking practice set. Put a short scene in text. Write exactly three English questions beginning with Part 1, Part 2, Part 3 respectively. Use a cue card for Part 2, an abstract discussion prompt for Part 3, and answer each in natural spoken English. Use every supplied target term verbatim across the scene, questions and answers.')+
+        ' No word lists, links, markup, score estimates or claims of official exam provenance. Return {"title":"...","text":"...","questions":[{"q":"...","a":"..."}]}.'
+      await api.ask(instruction,{terms},r=>validLab(r,type,terms)&&
+        [r.title,r.text,...r.questions.flatMap(x=>[x.q,x.a])].every(t=>!unsupportedClaim(t,'',true)),
+        ()=>localLab(cards,type,turn++),(r,real,info,why)=>{
+          if(serial!==job)return
+          result={...r,reason:why||(!real&&coachProvider()&&navigator.onLine===false?'当前离线，已使用本机语料。':'')}
+          ai=real
+        })
+    }finally{
+      if(serial===job){
+        pending=false
+        draw()
+        if(result)main.querySelector('.ac-passage')?.scrollIntoView({block:'nearest'})
+      }
+    }
   }
-  function make() {
-    const request=(type==='reading'
-      ?'Write an original IELTS-style English reading passage of about 140 words. Integrate ALL the supplied target terms in context verbatim, not as a list. Add three comprehension questions and short answers justified from the text.'
-      :'Write linked IELTS Speaking Part 1, 2 and 3 prompts with short English model answers. Use ALL supplied target terms verbatim across the cue card and answers.')+
-      ' Return {"title":"...","text":"...","questions":[{"q":"...","a":"..."}]}.';
-    api.ask(request,{terms:selected()},r=>{
-      if (!str(r.title) || !str(r.text) || !Array.isArray(r.questions) || !r.questions.length || !r.questions.every(o=>str(o.q)&&str(o.a))) return false;
-      const corpus=(type==='reading'?r.text:[r.text,...r.questions.flatMap(o=>[o.q,o.a])].join(' ')).toLowerCase();
-      return selected().every(w=>corpus.includes(w.toLowerCase()));
-    },local,(r,real)=>{ result=r; ai=real; draw(); main.querySelector('.ac-passage')?.scrollIntoView({block:'nearest'}); });
+  const mark=text=>termRuns(text,selected()).map((s,i)=>i%2?'<mark>'+esc(s)+'</mark>':esc(s)).join('')
+  function reference(item){
+    const line=item.example||item.coll||item.zh
+    return '<div class="wl-reference"><b>'+esc(item.key)+'</b> · '+esc(item.zh)+
+      (line&&line!==item.zh?'<p lang="en">'+mark(line)+'</p>':'')+
+      '<small>'+sourceLink(item)+(item.ref?' · '+esc(item.ref):'')+'</small></div>'
   }
-  function mark(text) {
-    const terms=selected().map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
-    const matcher=new RegExp('('+terms.join('|')+')','ig');
-    return text.split(matcher).map((s,i)=>i%2?'<mark>'+esc(s)+'</mark>':esc(s)).join('');
-  }
-  function view() {
+  function view(){
+    const speaking=type==='speaking'
+    const tag=ai?'AI 创作 · 练习材料':result?.extracts?'本机语料 · 片段练习':'本机语料 · 主题练习'
     return `
-      <div class="ac-toolbar"><div role="group" aria-label="练习类型" class="ac-tabs">${tab('reading','短篇阅读',type==='reading')}${tab('speaking','口语串题',type==='speaking')}</div>
-      ${chunks.length>1?btn('switch','第 '+(group+1)+' / '+chunks.length+' 组 · 换一组','ac-link'):''}</div>
+      <div class="ac-toolbar"><div role="group" aria-label="练习类型" class="ac-tabs">${tab('reading','短篇阅读',!speaking)}${tab('speaking','口语串题',speaking)}</div>
+        ${chunks.length>1?btn('switch','第 '+(group+1)+' / '+chunks.length+' 组 · 换一组','ac-link'):''}</div>
       <div class="ac-grid ac-lab"><aside class="ac-card ac-tint">
         <div class="ac-kicker">WORD SET　 /　${selected().length}</div>
         <h2>${words.length?'今日错词':'示例词组'}</h2>
-        ${note(words.length?'本组词将一起用于练习。':'今天暂时没有错词，先用这组核心词试一试。')}
+        ${note(words.length?'今天共 '+words.length+' 个错词。答对后仍可在这里复习到当天结束。':'今天暂时没有错词，先用这组核心词试一试。')}
         <div class="ac-chips">${selected().map(w=>'<span>'+esc(w)+'</span>').join('')}</div>
-        ${btn('make',icon('spark')+(result?' 重新生成':' 生成练习'),'btn')}
+        ${btn('make',icon('spark')+(pending?' 准备中…':result?' 重新生成':speaking?' 生成口语串题':' 生成短阅读'),'btn',pending?'disabled':'')}
+        ${coachProvider()?note('联网生成只发送这一组英文词，可能产生服务商费用。'):''}
+        ${result?`<details class="wl-evidence"><summary>核对 ${rows.length} 个词的用法和出处</summary>${rows.map(reference).join('')}</details>`:''}
       </aside><article class="ac-card ac-passage">
         ${result?`
-          <div class="ac-row">${badge(ai)}${btn('read',icon('sound')+' 朗读','ac-link')}</div>
+          <div class="ac-row"><span class="ac-pill">${tag}</span>${btn('read',icon('sound')+' 朗读','ac-link')}</div>
+          ${result.reason?note(result.reason):''}
           <h2 class="ac-question" lang="en">${esc(result.title)}</h2>
           <p lang="en" class="ac-en ac-text">${mark(result.text)}</p>
-          ${result.questions.map((o,i)=>'<div class="ac-block" lang="en"><b>'+(i+1)+'. '+mark(o.q)+'</b><details><summary>'+(type==='reading'?'查看答案':'查看参考')+'</summary><p>'+mark(o.a)+'</p></details></div>').join('')}`:
-          '<div class="ac-empty">'+icon('spark')+'<h2>'+(type==='reading'?'把生词放回语境':'用一组词串起三道题')+'</h2>'+note(type==='reading'?'生成短文后，先独立答题，再逐题展开参考答案。':'从日常问答到深入讨论，用今天的错词练习表达。')+'</div>'}
-      </article></div>`;
+          ${result.questions.map((o,i)=>`<div class="ac-block">
+            <b lang="en">${speaking?'Part '+(i+1)+'　':(i+1)+'. '}${mark(o.q.replace(/^Part\s*[123]\s*[.:·—-]?\s*/i,''))}</b>
+            ${speaking?`${!ai&&o.cue?note('试着用上 '+o.cue):''}${btn('try'+i,icon('mic')+' 练这一题','ac-link')}`:''}
+            <details><summary>${speaking?'查看参考':'查看答案'}</summary><p lang="en">${mark(o.a)}</p>${!ai&&o.example?'<p lang="en">'+mark(o.example)+'</p>':''}</details>
+          </div>`).join('')}`:
+          '<div class="ac-empty">'+icon('spark')+'<h2>'+(pending?'正在整理词卡':speaking?'用一组词串起三道题':'把生词放回语境')+'</h2>'+note(speaking?'从日常问答到深入讨论，可直接开口练习。':'先独立答题，再展开参考答案。')+'</div>'}
+      </article></div>`
   }
-  return {view,action(a) {
-    if ((a==='reading'||a==='speaking') && type!==a) { type=a; result=null; draw(); }
-    if (a==='switch') { group=(group+1)%chunks.length; result=null; draw(); }
-    if (a==='make') make();
-    if (a==='read' && result) api.speak(result.text,'GB',1);
-  }};
+  return {view,dispose(){serial++},action(a){
+    if(pending)return
+    if((a==='reading'||a==='speaking')&&a!==type){ type=a;result=null;turn=0;draw() }
+    if(a==='switch'){group=(group+1)%chunks.length;result=null;turn=0;draw()}
+    if(a==='make')make()
+    if(a==='read'&&result)api.speak(result.text,'GB',1)
+    if(/^try[0-2]$/.test(a)&&result&&type==='speaking'){
+      const index=Number(a.at(-1))
+      api.openSpeaking({part:index+1,questions:result.questions.map(({q,a},i)=>({
+        question:q.replace(/^Part\s*[123]\s*[.:·—-]?\s*/i,''),sample:a,
+        cue:!ai&&result.questions[i].cue||selected().filter(w=>termRuns(q+' '+a,[w]).length>1).join(' · ')||selected().join(' · ')
+      }))})
+    }
+  }}
 }

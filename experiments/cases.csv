@@ -1,0 +1,11 @@
+scenario,absent,past,todayDue,upcoming,minutes,cap,examOffset,grading
+clean,0,0,36,84,30,40,30,base
+light,1,25,18,56,30,40,30,base
+standard,3,240,36,140,30,40,30,base
+tight,3,245,56,210,15,40,30,base
+large,7,900,50,84,30,40,30,base
+exam,3,440,28,56,15,40,3,base
+due_wave,3,180,115,210,15,40,30,base
+sprint,3,195,42,140,60,90,30,base
+perfect,3,240,36,140,30,40,30,perfect
+difficult,3,240,36,140,30,40,30,hard

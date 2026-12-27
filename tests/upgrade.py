@@ -1,6 +1,6 @@
 """Run 'npm run build' then 'python3 tests/upgrade.py' with Playwright Chromium.
 
-Build the locally available v2, v3 and v4 releases outside the checkout. Serve the releases
+Build the locally available v2, v3 and both v4 releases outside the checkout. Serve the releases
 from one origin under a subpath. The HTTP server is closed before the new app reload.
 """
 import os
@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+V5 = '20c86985d9af3248ab9a53e46e8db62463011d54'
 V4 = '4fe7434189eae81d69de8186fc6dd6e3b36641c9'
 V3 = 'c8bfad723ca589a9830e7430a708110918d4d6e4'
 V2 = 'df9490a9840c3026f368557e9086ecc76c44cc92'
@@ -37,8 +38,8 @@ def build_previous(folder, version=V2):
     # No fetch, checkout, documentation, preview bundle or personal materials.
     env = dict(os.environ, GIT_NO_LAZY_FETCH='1', GIT_ALLOW_PROTOCOL='')
     (folder / 'materials').mkdir(parents=True)
-    extra = ['continuity.js','insights.js','insights.css','focus.css'] if version in (V3,V4) else []
-    if version==V4:
+    extra = ['continuity.js','insights.js','insights.css','focus.css'] if version in (V3,V4,V5) else []
+    if version in (V4,V5):
         extra += '''calendar.js trail.js stages.js stageQuestions.js journey.js journey.css
                     rag.js corpora.js reminders.js materials/synonyms_corpus.json
                     materials/collocations_templates.json materials/band_descriptors.json'''.split()
@@ -253,7 +254,7 @@ def upgrade_last_release(browser, previous, current, failures, version):
     click(page,'evidence')
     expect(page.locator('.j-evidence')).to_contain_text('syn-')
     assert migrated['trail']['results']=={} and migrated['calendar']['protected']=={}
-    if version==V4:
+    if version in (V4,V5):
         click(page,'close')
         click(page,'home')
         click(page,'challenge')
@@ -294,7 +295,7 @@ def main():
         page.clock.set_fixed_time('2026-12-28T09:00:00+08:00')
         study_monday(page, base, old)
         verify_cache(page, base, current)
-        for version in [V3,V4]:
+        for version in [V3,V4,V5]:
             prior=build_previous(Path(temp).resolve()/version[:7],version)
             upgrade_last_release(browser,prior,current,failures,version)
         browser.close()
