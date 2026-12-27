@@ -35,7 +35,10 @@ test('build only the needed indexes, coalesce concurrent loads and recover after
   const [a,b]=await Promise.all([wordEvidence(' Mitigate '),wordEvidence('MITIGATE')])
   assert.equal(counts.synonyms_corpus,2)
   assert.deepEqual(a,b)
-  assert.deepEqual(a.map(w=>w.headword),['mitigate','alleviate','ease'])
+  // 'ease the pressure' is valid, but the noun in 'with ease' is not this sense.
+  assert.ok(a[0].synonyms.includes('ease'))
+  assert.deepEqual(a.map(w=>w.headword),['mitigate','alleviate','reduce'])
+  assert.ok(!a.some(x=>x.ielts_context.includes('with ease')))
   assert.deepEqual(await wordEvidence('not-an-entry'),[])
 })
 
@@ -193,4 +196,33 @@ test('local evidence still works when storage is damaged or inaccessible',async(
     assert.equal((await wordEvidence('habitat'))[0].headword,'habitat')
     assert.equal((await coachEvidence({skill:'speaking'})).descriptors.length,4)
   }finally{storage.getItem=getItem}
+})
+
+test('related examples keep cross-part-of-speech homographs out of the synonym set',async()=>{
+  const lookup=new Map(words.map(w=>[w.word.toLowerCase(),w]))
+  let checked=0
+  for(const w of words)for(const alias of w.syn){
+    const other=lookup.get(alias.toLowerCase())
+    if(!other||other.pos===w.pos)continue
+    const result=await wordEvidence(w.word)
+    assert.equal(result[0].headword,w.word)
+    assert.ok(result.every(row=>row.headword!==other.word),w.word+' / '+alias)
+    checked++
+  }
+  assert.ok(checked>=100)
+})
+
+test('sample sources identify the page and internet access is distinct from access to education',async()=>{
+  for(const [word,page] of [['evidence',34],['material',32]]){
+    const [ref]=await wordEvidence(word)
+    assert.ok(ref.url.endsWith('#page='+page))
+    assert.ok(ref.ielts_context.includes(word))
+  }
+  for(const [topic,expected] of [
+    ['Does broadband coverage improve school participation?','technology'],
+    ['How to widen access to education in rural areas?','education']
+  ]){
+    const result=await coachEvidence({topic,skill:'writing_task2',band:7})
+    assert.equal(result.collocations[0].topic,expected)
+  }
 })

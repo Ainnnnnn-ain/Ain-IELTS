@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {words} from '../words.js'
-import {stageChapters,stageDeck,stageScore,stageOpen} from '../stages.js'
+import {stageChapters,stageDeck,stageScore,stageOpen,stageUnseen} from '../stages.js'
 
 const chapters=stageChapters(words)
 const ids=deck=>deck.map(w=>w.word.toLowerCase())
@@ -151,4 +151,42 @@ test('placement bypasses Stage 1 only, and free mode never bypasses index valida
   for(const [chapter,level] of [[0,1],[21,5],[1,0],[1,6],[5.2,3],[1,NaN]]){
     assert.equal(stageOpen(trail,chapter,level),false)
   }
+})
+
+test('Boss fills unused slots with unseen words, and optional batches can finish every chapter',()=>{
+  for(const chapter of chapters) for(const size of [15,25,40]){
+    const s=round(chapter,5,0,size)
+    s.cards={}
+    for(let level=1;level<=4;level++){
+      for(const word of ids(stageDeck(chapter,level,s,size))) s.cards[word]={rating:1}
+    }
+    const left=stageUnseen(chapter,s)
+    assert.equal(left.length,Math.max(0,chapter.words.length-size*4))
+    const fuzzy=chapter.words[0].word
+    s.cards[fuzzy].rating=2
+    const boss=stageDeck(chapter,5,s,size)
+    assert.ok(ids(boss).includes(fuzzy))
+    assert.ok(boss.some(w=>w.word!==fuzzy&&chapter.words.slice(0,12).includes(w)))
+    assert.equal(boss.filter(w=>left.includes(w)).length,
+      Math.min(left.length,size-1-Math.ceil(size/4)))
+    for(const word of ids(boss)) s.cards[word]={rating:1}
+    let remaining=stageUnseen(chapter,s)
+    while(remaining.length){
+      const batch=remaining.slice(0,size)
+      for(const word of ids(batch)){
+        assert.equal(s.cards[word],undefined)
+        s.cards[word]={rating:1}
+      }
+      const next=stageUnseen(chapter,s)
+      assert.equal(next.length,remaining.length-batch.length)
+      remaining=next
+    }
+    assert.equal(Object.keys(s.cards).length,chapter.words.length)
+  }
+})
+
+test('previous exposure is counted even for history-only or unresolved cards',()=>{
+  const chapter=chapters[0], [a,b,c]=ids(chapter.words)
+  const s={history:[{word:a}],errors:{[b]:1},cards:{[c]:{rating:3}}}
+  assert.deepEqual(stageUnseen(chapter,s),chapter.words.slice(3))
 })

@@ -60,5 +60,41 @@ with sync_playwright() as pw:
     assert b'RRULE:FREQ=DAILY' in dl.value.path().read_bytes()
     take('notice')
     assert not errors,errors
+    # An inactive writing tab must honour a check-in made in another tab.
+    p.close()
+    tabs=b.new_context(timezone_id='Asia/Shanghai',service_workers='block')
+    writer=tabs.new_page()
+    writer.set_default_timeout(5500)
+    writer.clock.install(time='2026-12-28T20:59:00+08:00')
+    writer.add_init_script('''window.sent=[]
+      Object.defineProperty(window,'Notification',{value:{permission:'granted',requestPermission(){}}})
+      Object.defineProperty(navigator,'serviceWorker',{value:{
+        register:async()=>({}),getRegistration:async()=>({active:{postMessage(data,[port]){
+          sent.push(data);port.postMessage(true)
+        }}})
+      }})
+    ''')
+    p=tabs.new_page()
+    p.goto(url)
+    writer.goto(url)
+    writer.locator('[data-do="writing"]').first.click()
+    writer.locator('#coach textarea').first.fill('Keep my draft here.')
+    p.evaluate('''async ()=>{
+      const {initial,learn}=await import('./study.js'),{words}=await import('./words.js')
+      const s=initial()
+      s.goal=1
+      learn(s,words[0],1,'read')
+      if(!s.daily['2026-12-28'].done) throw Error('missing check-in')
+      localStorage.setItem('ain.study.1',JSON.stringify(s))
+      localStorage.setItem('ain.reminder.1',JSON.stringify({enabled:true,time:'21:00'}))
+    }''')
+    writer.clock.fast_forward(120000)
+    writer.wait_for_timeout(150)
+    assert writer.evaluate('sent.length')==0
+    expect(writer.locator('#coach textarea').first).to_have_value('Keep my draft here.')
+    writer.clock.fast_forward(86400000)
+    writer.wait_for_function("sent.length===1")
+    assert writer.evaluate('sent[0].day')=='2026-12-29'
+    print('PASS cross-tab completion suppresses reminders and preserves writing')
     b.close()
     print('PASS legacy v3, 2 missed days, reflow, two shields, real heatmap, ICS download')

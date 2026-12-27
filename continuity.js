@@ -33,10 +33,14 @@ export function restoreExtras(src,validWord,date) {
     }
     out.calendar.changed=changed
     out.calendar.adjusted=adjusted
+    if(src.calendar.reviewOnly!=null){
+      check(date(src.calendar.reviewOnly))
+      out.calendar.reviewOnly=src.calendar.reviewOnly
+    }
   }
   if(src.spread!=null){
     const {start,days,words}=src.spread
-    check(date(start)&&[2,3,5,7].includes(days)&&ids(words)&&new Set(words).size===words.length)
+    check(date(start)&&integer(days)&&days>=2&&days<=365&&ids(words)&&new Set(words).size===words.length)
     out.spread={start,days,words:[...words]}
   }
   for(const [slot,r] of Object.entries(src.runs)){

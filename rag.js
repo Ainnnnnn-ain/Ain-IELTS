@@ -1,3 +1,4 @@
+import {words} from './words.js'
 import {loadCorpus} from './corpora.js'
 
 const storageKey='user_weakness_index'
@@ -156,6 +157,7 @@ const families=[
 
 function buildIndex(rows) {
   const entries=[], postings=new Map(), exact=new Map(), topics=new Map()
+  const parts=rows[0]?.headword?new Map(words.map(w=>[normal(w.word),w.pos])):null
   let length=0
   for(const doc of rows){
     if(!doc?.id) continue
@@ -163,7 +165,7 @@ function buildIndex(rows) {
     const aliases=(doc.synonyms||[]).map(normal)
     const terms=tokens([head,head,topic,...aliases,doc.ielts_context,doc.basic_expr,
       doc.band75_expr,doc.sample_sentence,doc.descriptor,doc.upgrade_tip].join(' '))
-    const entry={doc,head,topic,aliases,length:terms.length,terms:new Set(terms)}
+    const entry={doc,head,topic,aliases,pos:parts?.get(head),length:terms.length,terms:new Set(terms)}
     entries.push(entry)
     if(head) exact.set(head,entry)
     if(topic){
@@ -211,6 +213,8 @@ function rankWords(index,word,profile,band) {
   const ranked=[]
   for(const entry of candidates){
     const related=target.aliases.includes(entry.head)
+    if(target.pos&&entry.pos&&target.pos!==entry.pos&&
+      (related||entry.aliases.includes(target.head)))continue
     const overlap=target.aliases.some(alias=>entry.aliases.includes(alias))
     const topic=entry.topic===target.topic?4:0
     const level=1/(1+Math.abs(Number(entry.doc.band)-band))||0
@@ -258,7 +262,9 @@ function rankPhrases(index,{text,topic,skill},profile) {
     const personal=Math.max(0,...[...terms].map(t=>weak.get(t)||0))
     const phrase=clean(doc.basic_expr)
     const direct=phrase.trim() && question.includes(phrase)?12:phrase.trim() && draft.includes(phrase)?5:0
-    const score=(scores.get(entry)||0)+match+topicBoost+task+personal+direct+(entry.topic==='general' ? .05 : 0)
+    // Multi-word topic cues distinguish connectivity from education access.
+    const phraseHit=doc.keywords?.some(k=>question.includes(clean(k)))?8:0
+    const score=(scores.get(entry)||0)+match+topicBoost+task+personal+direct+phraseHit+(entry.topic==='general' ? .05 : 0)
     if(score>high){high=score;best=doc}
   }
   return best?[best]:[]

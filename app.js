@@ -516,7 +516,7 @@ function openSpread(){
   const past=reviewQueue(s.cards,deck()).filter(w=>s.cards[id(w)].due<day())
   if(!past.length&&!s.spread)return toast('没有积压的复习词')
   popup('分摊积压',`<p class="hint">只分配过期未复习的 ${past.length} 个词。当天新增的到期词照常复习，原来的记忆间隔和日期不变。</p>
-    <div class="actions">${[2,3,5,7].map(n=>button('days:'+n,n+' 天','chip')).join('')}</div>
+    <div class="actions">${[...new Set([2,3,5,7,s.spread?.days||3])].map(n=>button('days:'+n,n+' 天','chip')).join('')}</div>
     <div id="spreadRows"></div>
     <div class="actions">${s.spread?button('clear-spread','取消分摊','btn light'):''}${past.length?button('apply-spread','按此分摊'):''}</div>
     <p class="hint">计划从今天开始，没做完会累计到次日。已保存的练习仍可按原顺序续学。</p>`)
@@ -531,14 +531,14 @@ function renderSpread(n){
   const old=heldBack(s,day())
   const todayDue=reviewQueue(s.cards,deck()).filter(w=>s.cards[id(w)].due===day()).length
   rows.innerHTML=`<table><thead><tr><th>日期</th><th>当前安排</th><th>分摊后</th></tr></thead>
-    <tbody>${counts.map((count,i)=>{
+    <tbody>${counts.slice(0,7).map((count,i)=>{
       const date=day(i)
       const fixed=i?Object.values(s.cards).filter(c=>c.due===date).length:todayDue
       const hold=heldBack(s,date)
       const last=i?heldBack(s,day(i-1)):null
       const before=past.filter(w=>i?(last.has(id(w))&&!hold.has(id(w))):!old.has(id(w))).length
       return `<tr><th>${i?date.slice(5):'今天'}</th><td>${fixed+before} 词</td><td>${fixed+count} 词</td></tr>`
-    }).join('')}</tbody></table>`
+    }).join('')}</tbody></table>${n>7?'<p class="hint">预览前 7 天，共 '+n+' 天，最后一天为 '+day(n-1)+'。</p>':''}`
 }
 function insights(tab){
   openInsights(tab,s,deck(),day(),{
@@ -589,19 +589,27 @@ function synonyms(w){
   const skill={Reading:'阅读替换',Writing:'写作升级',Speaking:'口语表达',Listening:'听力辨义'}[w.skill]||'语境替换'
   return `<div><small>同义词关联 · ${esc(w.pos||w.zh.split(' ')[0])} · ${skill}</small><div class="syns">${w.syn.map((t,j)=>button('synonym:'+j,esc(t)+icon('next',13),'synlink')).join('')}</div></div>`
 }
+function linkedSense(w,j){
+  const alias=w.syn[j].trim(),key=alias.toLowerCase()
+  const match=deck().find(v=>id(v)===key)
+  // One saved spelling represents one card. If the linked headword is used
+  // with another part of speech, keep the source sentence as the review card.
+  const conflict=match&&w.pos&&match.pos&&w.pos!==match.pos
+  return {alias,match,conflict,k:conflict?id(w):key}
+}
 function related(w,j){
-  const alias=w.syn[j]
-  const match=deck().find(v=>id(v)===alias.trim().toLowerCase())
-  const k=match?id(match):alias.trim().toLowerCase()
+  const {alias,match,conflict,k}=linkedSense(w,j)
   const meaning=w.zh.replace(/^[a-z]+\.\s*/,'')
   const pos=w.pos||w.zh.split(' ')[0]
-  const text=match&&match.zh!==w.zh?`<p class="hint">词库中的独立义项 · ${esc(match.zh)}</p>`:''
+  const text=conflict?`<p class="hint">词库另收了 ${esc(alias)}（${esc(match.zh)}）。这次按 ${esc(w.word)} 的例句复习这组用法。</p>`:
+    match&&match.zh!==w.zh?`<p class="hint">词库中的独立义项 · ${esc(match.zh)}</p>`:''
+  const label=s.bookmarks.includes(k)?'已收藏 · 移出复习':conflict?'收藏原词与用法':'加入关联词复习'
   popup(alias,`<div class="related"><small>${esc(w.skill||'综合')} · ${esc(pos)}</small><h3>${esc(meaning)}</h3><p>${esc(w.word)} ↔ ${esc(alias)}</p>
     ${text}<p class="hint">这里展示的是当前语境中的近义表达。搭配和语法可能不同。</p>
-    <div class="actions">${match?button('jump:'+j,'查看关联词卡','btn light'):''}${safeWord(k)?button('saveword:'+j,s.bookmarks.includes(k)?'已收藏 · 移出复习':'加入关联词复习'):''}</div></div>`)
+    <div class="actions">${match&&!conflict?button('jump:'+j,'查看关联词卡','btn light'):''}${safeWord(k)?button('saveword:'+j,label):''}</div></div>`)
 }
 function saveRelated(w,j){
-  const term=w.syn[j].trim(),k=term.toLowerCase()
+  const {alias:term,k}=linkedSense(w,j)
   if(!safeWord(k))return
   const had=s.bookmarks.includes(k)
   const prior=s,before=JSON.stringify(s)
@@ -629,6 +637,51 @@ document.addEventListener('input',e=>{
   $('#matches').innerHTML=results.length?results.map((w,j)=>button('result:'+j,'<b>'+esc(w.word)+'</b><small>'+esc(w.zh)+'</small>','lookup')).join(''):'<p class="hint">没有匹配的词条</p>'
 })
 const mask=w=>w.example?.replace(new RegExp('\\b'+w.word+'\\b','gi'),'______')
+function memoryNotes(w,info){
+  const raw=(w.root||'').trim()
+  const ipa=/^\/([^/]+)\/(?:\s*·\s*(.*))?$/.exec(raw)
+  const form=ipa?ipa[2]:raw
+  const recall=w.collZh&&w.hook?.startsWith('用“'+w.collZh+'”回想 ')
+  return (ipa?info('发音参考','/'+ipa[1]+'/'):'')+
+    info(form?.startsWith('同族词')?'词族与词形':'词形与构词',form)+
+    (recall?'':info('记忆联想',w.hook))
+}
+function phrase(w){
+  if(!w.coll)return ''
+  const active=w.collZh&&w.coll.toLowerCase().includes(id(w))
+  return `<div><small>高频搭配</small><span lang="en">${esc(w.coll)}</span>${w.collZh?' · '+esc(w.collZh):''}
+    ${active?button('recall','遮词回想 '+icon('next',13),'textbtn phrase-test'):''}</div>`
+}
+function recallPhrase(w){
+  const blank=w.coll.replace(new RegExp('\\b'+w.word+'\\b','i'),'______')
+  popup('遮词回想',`<form id="phrase-test">
+    <p>${esc(w.collZh)}</p><p class="phrase-line" lang="en">${esc(blank)}</p>
+    <input aria-label="补全搭配" lang="en" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="75" placeholder="写出缺少的英文词">
+    <div role="status" aria-live="polite"></div>
+    <div class="actions"><button type="submit" class="btn">核对答案</button>
+    <button type="button" class="btn light">看提示</button></div>
+    <small>只练这组搭配。返回词卡后再选择记忆程度。</small></form>`)
+  const form=$('#phrase-test'), field=form.querySelector('input')
+  const help=form.querySelector('button[type=button]'),status=form.querySelector('[role=status]')
+  field.focus()
+  help.onclick=()=>{
+    status.textContent='首字母 '+w.word[0]+' · '+w.word.length+' 个字符 · '+w.zh
+    field.focus()
+  }
+  form.onsubmit=e=>{
+    e.preventDefault()
+    if(field.value.trim().toLowerCase()!==id(w)){
+      status.textContent='再试一次。核对词形和拼写，或返回词卡查看原句。'
+      field.focus()
+      field.select()
+      return
+    }
+    field.readOnly=true
+    status.innerHTML=`<strong>✓ 答对了</strong> · ${esc(w.coll)}<p lang="en">${esc(w.example)}</p>`
+    form.querySelector('.actions').innerHTML=button('close','返回词卡')
+    form.querySelector('.actions button').focus()
+  }
+}
 function card(){
   if(!session)return
   stopSound()
@@ -646,7 +699,7 @@ function card(){
    <h1 lang="en">${esc(w.word)}</h1>
    <div class="actions center">${['GB','US'].map((ac,j)=>button('sound:'+ac,icon('sound',17)+(j?'美音':'英音'),'chip '+(s.accent===ac?'on':''))).join('')}${button('slow','0.75× 慢速','chip')}</div>
    ${flip?`<h2>${esc(w.zh)}</h2>
-   <div class="detail">${info('词形与构词',w.root)}${info('记忆联想',w.hook)}${synonyms(w)}${info('高频搭配',(w.coll||'')+(w.coll&&w.collZh?' · '+w.collZh:''))}</div>
+   <div class="detail">${memoryNotes(w,info)}${synonyms(w)}${phrase(w)}</div>
    ${w.example?`<div class="context">${button('sentence',icon('sound',16)+' 跟读','textbtn')}${esc(w.example)}<p>${esc(w.cn)}</p></div>`:''}`:
    `<div class="think">${w.example?esc(mask(w)):'想一想，这个词是什么意思？'}</div>${button('flip','查看释义 <kbd>Space</kbd>')}`}
    <div class="j-context">${button('evidence',icon('book',16)+' 查看真题语境与练习句','textbtn')}</div>
@@ -795,6 +848,8 @@ document.addEventListener('click',async e=>{
       s.plan=suggestion.next
       s.spread=suggestion.spread
       s.calendar.adjusted=day()
+      if(suggestion.reviewOnly)s.calendar.reviewOnly=day()
+      else delete s.calendar.reviewOnly
       s.calendar.changed=false
       if(persist()){go();toast('已重排，原复习日期不变')}
       return
@@ -826,6 +881,7 @@ document.addEventListener('click',async e=>{
       if(!fresh(true))return false
       const prior=s,old=JSON.stringify(s)
       if(s.plan&&JSON.stringify(s.plan)!==JSON.stringify(next))s.calendar.changed=true
+      if(s.calendar.changed)delete s.calendar.reviewOnly
       s.plan=next
       if(g)updateGoal(s,g)
       if(!persist()){if(s===prior)s=JSON.parse(old);return false}
@@ -847,12 +903,13 @@ document.addEventListener('click',async e=>{
       if(!selected.length)return toast('暂无薄弱词，先完成一次词卡练习吧')
       return play('read',selected)
     }
+    case 'recall':return recallPhrase(w)
     case 'synonym':return related(w,n)
     case 'saveword':return saveRelated(w,n)
     case 'saved':return s.bookmarks.length?start(deck().filter(v=>s.bookmarks.includes(id(v))),'关联词复习'):toast('翻开单词卡，点击同义词加入复习')
     case 'jump':{
-      const next=deck().find(v=>id(v)===w.syn[n].toLowerCase())
-      if(!next)return
+      const {match:next,conflict}=linkedSense(w,n)
+      if(!next||conflict)return
       pop.close()
       session.arr.splice(session.i+1,0,next)
       session.arr.splice(session.i+2,0,w)
@@ -928,5 +985,15 @@ function showHeat(e){
 main.addEventListener('focusin',showHeat)
 main.addEventListener('click',showHeat)
 go();loadMaterials()
-bootReminder(()=>!!s.daily[day()]?.done)
+bootReminder(()=>{
+  const date=day()
+  // A study or writing tab can keep an intentionally stale in-memory draft.
+  // Check saved progress without replacing the active view or overwriting it.
+  if(dirty&&s.daily[date]?.done)return true
+  try{
+    const raw=localStorage.getItem(key)
+    if(raw!==baseline)return !!JSON.parse(raw)?.daily?.[date]?.done
+  }catch{}
+  return !!s.daily[date]?.done
+})
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>toast('离线缓存不可用，仍可在线学习'))

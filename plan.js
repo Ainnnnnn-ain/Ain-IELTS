@@ -126,6 +126,7 @@ function pace(stats, plan, goal) {
 }
 
 export function dailyTarget(s,deck,todayString) {
+  if(s.calendar?.reviewOnly===todayString)return 0
   return pace(planStats(s,deck,todayString),normalizePlan(s.plan),s.goal).left
 }
 
@@ -153,7 +154,11 @@ function meter(label,n,goal,inactive) {
 export function planCard(s,deck,todayString,scheduledDue) {
   const plan=normalizePlan(s.plan)
   const stats=planStats(s,deck,todayString)
-  const {days,active,dailyGoal,weeklyGoal,gap,left}=pace(stats,plan,s.goal)
+  const todayPace=pace(stats,plan,s.goal)
+  const {days,active,weeklyGoal,gap}=todayPace
+  const reviewOnly=s.calendar?.reviewOnly===todayString
+  const dailyGoal=reviewOnly?stats.dayCount:todayPace.dailyGoal
+  const left=reviewOnly?0:todayPace.left
   // Use the recorded local calendar day. Multiple modes or a retry still
   // count as one review, and a card still due is only on the remaining side.
   const done=new Set()
@@ -170,9 +175,9 @@ export function planCard(s,deck,todayString,scheduledDue) {
   const subjects=plan?.targets ? Object.keys(skills).map((k,i)=>'听读写说'[i]+' '+plan.targets[k].toFixed(1)).join(' · ') : ''
   const numbers=[['词库总词数',stats.total],['已掌握',stats.mastered],['今日待复习',reviews],['剩余未学',stats.unseen]]
   const sub = plan ? remaining(days)+' · '+plan.stage : '设置目标分、考试日期与阶段'
-  const headline = active ? (plan?'今日计划':'每日新词参考')+' <b>'+dailyGoal+' 词</b>'
+  const headline = reviewOnly?'今天专注复习':active ? (plan?'今日计划':'每日新词参考')+' <b>'+dailyGoal+' 词</b>'
     : days>0 ? plan.startDate+' 开始' : days===0 ? '考试日 · 优先回顾' : '请更新考试日期'
-  const detail = gap ? '<small class="sp-gap">缺口 '+gap+' 词</small>'
+  const detail = reviewOnly?'':gap ? '<small class="sp-gap">缺口 '+gap+' 词</small>'
     : dailyGoal>100 ? '<small>高于打卡上限</small>'
     : plan?.dailyCap && active ? '<small>上限 '+plan.dailyCap+' 词</small>' : ''
   return `<section class="sp-card" aria-label="我的目标与学习计划">

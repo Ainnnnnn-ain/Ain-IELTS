@@ -35,24 +35,33 @@ export function rebalance(s,deck,today){
   const daysLeft=plan?Math.max(1,elapsed(plan.examDate,today)):7
   const budget=(plan?.minutes||30)*60
   const desired=Math.max(Math.min(3,absent)+1,Math.ceil(past.length/Math.max(1,Math.floor(budget/20))))
-  const days=[7,5,3,2,1].find(n=>n<=daysLeft&&n<=Math.min(7,desired===4?5:desired===6?7:desired))
+  // Reserve part of the day for regular reviews and new material. When a
+  // backlog is large, the old seven-day ceiling can exceed the entire budget.
+  const dueNow=all.length-past.length
+  const target=desired===4?5:desired===6?7:desired
+  const room=Math.max(1,Math.floor(budget/10)-dueNow)
+  const days=Math.min(daysLeft,365,Math.max(target,Math.ceil(past.length/room)))
   const reviews=all.length-past.length+Math.ceil(past.length/days)
   const spread=days>1&&past.length>1?{days,words:past,start:today}:null
   const learned=s.daily[today]?.newWords?.length||0
-  const capacity=learned+Math.max(1,Math.floor((budget-reviews*10)/30))
-  const next=plan?{...plan,pace:'custom',dailyCap:Math.min(plan.dailyCap||100,capacity)}:null
-  const amount=dailyTarget({...s,plan:next},deck,today)
+  const remaining=budget-reviews*10
+  const reviewOnly=remaining<30
+  const capacity=learned+Math.max(0,Math.floor(remaining/30))
+  const next=plan&&!reviewOnly?{...plan,pace:'custom',dailyCap:Math.min(plan.dailyCap||100,capacity)}:plan
+  const amount=reviewOnly?0:dailyTarget({...s,plan:next},deck,today)
   const lines=spread?allocations(past.length,days):[]
-  return {absent,spread,next,reviews,amount,lines}
+  return {absent,spread,next,reviews,amount,lines,reviewOnly,overMinutes:Math.max(0,Math.ceil(-remaining/60))}
 }
 export function reflowHint(s,deck,today){
   const suggestion=rebalance(s,deck,today)
   if(!suggestion)return ''
-  const {absent,next,amount,lines,reviews}=suggestion
+  const {absent,next,amount,lines,reviews,reviewOnly,overMinutes}=suggestion
   const why=s.calendar.changed?'目标有调整':'有 '+absent+' 天没打卡了'
-  const cap=next?' · 按考期推荐，上限 '+next.dailyCap+' 词':''
+  const schedule=lines.length>7?'分 '+lines.length+' 天，每天约 '+lines[0]+' 词。':lines.length?'积压分 '+lines.length+' 天，每天 '+lines.join('、')+' 词。':''
+  const extra=overMinutes?'按当前考期，今天预计仍超出 '+overMinutes+' 分钟，可调整考试日期或学习时长。':''
+  const cap=reviewOnly?'':next?.dailyCap?' · 按考期推荐，上限 '+next.dailyCap+' 词':''
   return `<section class="rebalance"><div><b>${why}，重新安排一下？</b>
-    <p>今天先复习 ${reviews} 词，再学 ${amount} 个新词${cap}。${lines.length?'积压分 '+lines.length+' 天，每天 '+lines.join('、')+' 词。':''}</p>
+    <p>今天先复习 ${reviews} 词，${reviewOnly?'今天不安排新词':'再学 '+amount+' 个新词'+cap}。${schedule}${extra}</p>
     </div><button class="btn" data-do="reflow">一键重排计划</button></section>`
 }
 

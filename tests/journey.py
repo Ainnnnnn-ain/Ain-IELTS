@@ -26,8 +26,10 @@ def solve(good=True, rating=1, name=None):
       const {words}=await import('./words.js')
       const {stageQuestion}=await import('./stageQuestions.js')
       const w=words.find(w=>w.word.toLowerCase()===r.ids[r.i])
-      return stageQuestion(Math.ceil(r.chapter/5),w,r.i,words)
+      return stageQuestion(Math.ceil(r.chapter/5),w,r.positions?.[r.i]??r.i,words)
     }""")
+    if name in ('s2','s3'):
+        expect(p.locator('.j-origin')).to_contain_text('[语料 syn-')
     if name:shot(name)
     if item['options']:
         choices=p.locator('.j-quiz .answer')
@@ -39,6 +41,11 @@ def solve(good=True, rating=1, name=None):
         p.fill('#j-form input',item['answer'] if good else 'zzzz')
         p.keyboard.press('Enter')
     expect(p.locator('.j-feedback '+('.good' if good else '.oops'))).to_be_visible()
+    if name in ('s2','s3'):
+        expect(p.locator('.j-feedback .context')).to_contain_text('近义表达')
+        if name=='s3':
+            expect(p.locator('.j-feedback .context')).to_contain_text('take in')
+            shot('evidence')
     if name=='s1' and not good:
         expect(p.locator('mark').first).to_be_visible()
         shot('marked')
@@ -74,18 +81,40 @@ with sync_playwright() as pw:
     expect(p.locator('.finish')).to_contain_text('再练一次')
     assert len(data()['trail']['results']['1-1']['misses'])==6
     click('retry')
-    for i in range(6):solve()
+    assert data()['trail']['run']['positions']==[1,2,3,4,5,6]
+    expect(p.locator('#j-form input')).to_be_visible()
+    p.reload()
+    nav('challenge')
+    assert solve()==second
+    for i in range(5):solve()
+    assert data()['trail']['results']['1-1']['attempts']==1
     expect(p.locator('.finish')).to_contain_text('挑战通过')
     click('path')
     for level in range(2,6):
         click('level:1-'+str(level))
-        n=len(data()['trail']['run']['ids'])
-        for i in range(n):solve()
+        state=data()
+        ids=state['trail']['run']['ids']
+        if level==5:
+            assert any(w not in state['cards'] for w in ids)
+            assert any(state['cards'].get(w,{}).get('rating')==2 for w in ids)
+        for _ in ids:solve()
         expect(p.locator('.finish')).to_contain_text('挑战通过')
         click('path')
     assert list(data()['calendar']['awards'])==['1']
     expect(p.locator('[data-j="level:2-1"]')).to_be_enabled()
-    print('PASS first four levels, wrong-only retry, chapter Boss and award')
+    before=data()
+    expect(p.locator('.j-chapter').first).to_contain_text('未学')
+    click('supplement:1')
+    extra=data()['trail']['run']
+    assert extra['kind']=='supplement' and len(extra['ids'])==15
+    assert not set(extra['ids']).intersection(before['cards'])
+    for _ in extra['ids']:solve()
+    expect(p.locator('.finish')).to_contain_text('补练完成')
+    assert data()['trail']['results']==before['trail']['results']
+    click('supplement:1')
+    assert not set(data()['trail']['run']['ids']).intersection(extra['ids'])
+    click('path')
+    print('PASS first four levels, wrong-only retry, chapter Boss, award and optional batches')
     click('placement')
     for _ in range(15):solve()
     assert data()['trail']['skipped']

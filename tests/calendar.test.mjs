@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {rebalance,protect,cardBalance,gaps} from '../calendar.js'
+import {words} from '../words.js'
+import {heldBack} from '../continuity.js'
+import {dailyTarget,planCard} from '../plan.js'
 import {initial,streak,restore} from '../study.js'
 
 const mon='2026-12-28', fri='2026-12-25'
@@ -43,4 +46,34 @@ test('two monthly protections and one chapter bonus never create grades or XP',(
   assert.deepEqual(restore(s).calendar,s.calendar)
   delete s.calendar
   assert.deepEqual(restore(s).calendar,initial().calendar)
+})
+
+test('large overdue queues can span weeks without forcing new words or changing grades',()=>{
+  const s=sample()
+  s.cards={}
+  s.daily[fri].list=s.daily[fri].newWords=['sustain']
+  s.plan.examDate='2027-02-02'
+  for(const {word} of words.slice(0,700))s.cards[word.toLowerCase()]={...sample().cards.a}
+  const result=rebalance(s,words,mon)
+  assert.equal(result.lines.length,16)
+  assert.equal(result.reviews,44)
+  assert.equal(result.amount,15)
+  assert.equal(result.overMinutes,0)
+  s.spread=result.spread
+  const loaded=restore(s)
+  assert.equal(heldBack(loaded,mon).size,656)
+  assert.equal(heldBack(loaded,'2027-01-12').size,0)
+  assert.deepEqual(loaded.cards,s.cards)
+  s.plan.examDate='2026-12-29'
+  s.calendar.changed=true
+  const urgent=rebalance(s,words,mon)
+  assert.equal(urgent.reviews,700)
+  assert.equal(urgent.overMinutes,102)
+  assert.equal(urgent.amount,0)
+  assert.equal(urgent.reviewOnly,true)
+  s.calendar.reviewOnly=mon
+  assert.equal(dailyTarget(restore(s),words,mon),0)
+  assert.match(planCard(s,words,mon),/今天专注复习/)
+  delete s.calendar.reviewOnly
+  assert.ok(dailyTarget(s,words,mon)>0)
 })

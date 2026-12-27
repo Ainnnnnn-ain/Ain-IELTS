@@ -186,17 +186,31 @@ function groundedInstruction(r) {
     'Include at least one edit using an exact quote. Use non-overlapping quotes only. If no correction is required, suggest a stylistic alternative. '+
     '\nEVIDENCE '+JSON.stringify(refs);
 }
+// Validate model-authored prose, not the student's submitted answers. A quoted
+// excerpt is safe to attribute only when it can be found in the submission.
+function unsupportedClaim(value,text,speaking) {
+  const prose=value.replace(/["“‘「]([^"”’」\n]{1,500})["”’」]/gu,(full,quote)=>text.includes(quote)?' ':full)
+    .normalize('NFKC').replace(/[\u200b-\u200f\ufeff]/gu,'').replace(/\s+/g,' ');
+  const grade=/\b(?:band|score|(?:your |ielts |official )grade|scored|rated)(?:\s+(?:score|of|is|was|would|be|about|around|at|estimated|a|an)){0,5}\s*[:=–-]?\s*(?:\d|perfect\b|full marks\b|(?:five|six|seven|eight|nine)\b)|(?:得分|估分|评分|成绩|总分|分数|考分)\s*(?:约为?|大约|应该|可得|达到|能拿到?|是|为|有|[:=]){0,3}\s*(?:满分|[零一二三四五六七八九\d])(?:[.点]?[零五\d])?(?!分钟)|[零一二三四五六七八九\d](?:[.点][零五\d])?\s*分(?:[，。！\s]|$)/i;
+  const sound=/\b(?:pronunciation|intonation|articulation|word stress|speaking rate|your (?:pace|rhythm|voice|accent))\s+(?:is|was|seems?|sounds?|needs?|lacks?|could be|has|shows?)\b|\byou\s+(?:mispronounced|(?:pronounced|stressed)\b.{0,24}\b(?:clearly|correctly|incorrectly|poorly|well)|(?:spoke|sounded)\s+(?:(?:very|too|quite)\s+)?(?:fast|quickly|slowly|clearly|natural|fluent))\b|\b(?:i|we)\s+(?:can hear|heard)\s+your\s+(?:pronunciation|voice|recording|tone|accent|intonation|stress)\b|\b(?:excellent|flawless|perfect|poor|unclear|clear|accurate|natural|good)\s+(?:pronunciation|intonation|accent|articulation)\b|(?:听到你(?:的)?(?:发音|重音|声音)|你的录音中|你读错了)|(?:语音|发音|重音|语速|语调|口音|连读|停顿|说话节奏)\s*(?:听起来|很|非常|过|太|不够|准确|清晰|标准|自然|流畅|较|偏|稳定|完美|明显|出色|不错|有问题|不准|错误)/i;
+  const caveat=/(?:无法|不能|不足以|难以|不代表|并非|不给出|不做|不作)|\b(?:cannot|can't|can’t|unable to|not enough|no way to|check (?:if|whether)|see (?:if|whether))\b/i;
+  return prose.split(/[,，。!！?？;；]|\.(?=\s|$)|\b(?:but|however|yet)\b|但是?|不过/i).some(part=>
+    !caveat.test(part) && (grade.test(part) ||
+      (speaking && sound.test(part) && !/(检查|自查|留意|回听|核对|是否)/.test(part))));
+}
 function validAdvice(r,info,text) {
-  const safe=s=>str(s) && s.length<=3000 && !/(?:https?:\/\/|(?:bd|col|syn)-[\w-]+|<[^>]*>|(?:官方|真实)(?:得分|评分|成绩)|(?:band\s*|(?:得分|估分|评分|score)\s*[:：为]?\s*)\d|\d(?:\.\d)?\s*分(?:[，。\s]|$))/i.test(s);
-  const known=id=>info.descriptors.some(x=>x.id===id);
+  const safe=(s,limit=3000)=>str(s) && s.length<=limit &&
+    !/(?:https?:\/\/|(?:bd|col|syn)-[\w-]+|<[^>]*>)/i.test(s) &&
+    !unsupportedClaim(s,text,info.skill==='speaking');
+  // Pronunciation is a recording exercise. It cannot justify a textual edit.
+  const known=id=>info.descriptors.some(x=>x.id===id && x.criterion!=='P');
   if (!Array.isArray(r?.feedback) || r.feedback.length!==4 ||
       !r.feedback.every((f,i)=>f?.criterion===info.keys[i] && f.descriptorId===info.descriptors[i].id && safe(f.comment)) ||
       r.collocation?.id!==info.collocations[0].id || !safe(r.collocation.comment) ||
-      !str(r.rewrite) || r.rewrite.length>12000 || /<[^>]*>|(?:bd|col|syn)-[\w-]+|https?:\/\/|(?:官方|真实)(?:得分|评分|成绩)/i.test(r.rewrite) ||
+      !safe(r.rewrite,12000) ||
       !Array.isArray(r.edits) || !r.edits.length || r.edits.length>40 ||
       !r.edits.every(e=>known(e?.descriptorId) && str(e.from) && safe(e.to) && safe(e.why)) ||
       positionEdits(text,r.edits).length!==r.edits.length) return false;
-  if (info.skill==='speaking' && /(?:你(?:的)?|实际|听得出|听起来)(?:语音|发音|重音|语速|语调)|(?:语音|发音|重音|语速|语调)(?:很|非常|过|太|不够|准确|清晰|标准|自然|较|有问题)/.test(r.feedback.map(f=>f.comment).join(' '))) return false;
   return r.scores==null || (info.skill!=='speaking' && Array.isArray(r.scores) && r.scores.length===4 &&
     r.scores.every(x=>Number.isFinite(x) && x>=0 && x<=9 && Number.isInteger(x*2)));
 }
@@ -441,14 +455,14 @@ function speaking(api) {
     const data={part,rounds:[...rounds,{question,answer}]};
     if (!finish) {
       api.ask('Ask one brief, relevant follow-up to the most recent answer for this Speaking Part. Return {"question":"..."}.',data,
-        r => str(r.question), () => ({question:topic[rounds.length+2]}),
+        r => str(r.question) && !unsupportedClaim(r.question,answer,true), () => ({question:topic[rounds.length+2]}),
         (r,real) => { rounds=data.rounds; question=r.question; fromAI=real; answer=''; draw(); main.querySelector('textarea').focus(); });
     } else {
       const text=data.rounds.map(r=>r.answer).join('\n');
       const plan=api.study?.()?.plan;
       const band=plan?.targets?.speaking??plan?.score??7;
       const request='Review this speaking transcript. Give four criterion-specific practice suggestions in Chinese. '+
-        'You have no audio. Do not estimate grades or evaluate pronunciation, pace or intonation. P must give a self-check exercise. '+
+        'You have no audio. Do not estimate grades or evaluate pronunciation, pace or intonation. P must give a self-check exercise. Never cite P as a basis for text edits. '+
         'Use scores:null. Suggest conversational edits and a sample response in English to the first question in rewrite.';
       api.ask(request,data,r=>r?.scores==null,
         ()=>practice(data),(r,real,info)=>{

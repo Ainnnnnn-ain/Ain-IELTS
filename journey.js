@@ -2,7 +2,8 @@ import {words} from './words.js'
 import {id,day} from './study.js'
 import {speak,stopSound} from './audio.js'
 import {icon} from './art.js'
-import {stageChapters,stageDeck,stageOpen,stageScore} from './stages.js'
+import {retryPositions,challengeResult} from './trail.js'
+import {stageChapters,stageDeck,stageOpen,stageScore,stageUnseen} from './stages.js'
 import {stageQuestion,checkStageAnswer} from './stageQuestions.js'
 
 const bands=['5.5–6.0','6.5–7.0','7.5+','8.0']
@@ -28,12 +29,23 @@ export function journey(root,s,ctx){
     stopSound()
     window.scrollTo(0,0)
   }
+  function canSupplement(c){
+    return t.mode==='free'||t.results[c.number+'-5']?.passed||(t.skipped&&c.stage===1)
+  }
+  function supplement(n){
+    const chapter=chapters[n-1]
+    if(!chapter||!canSupplement(chapter))return
+    const ids=stageUnseen(chapter,s).slice(0,t.quantity).map(id)
+    if(ids.length)launch(n,1,'supplement',ids)
+  }
   function map(){
     reset('path')
     const free=t.mode==='free'
     const path=chapters.filter(c=>c.stage===stage).map(c=>{
       const n=c.number,pass=t.results[n+'-5']?.passed
       const rate=Math.round(100*c.words.filter(w=>s.cards[id(w)]?.mastered).length/c.words.length)
+      const left=stageUnseen(c,s).length
+      const extra=left&&canSupplement(c)?button('supplement:'+n,'补练未学词','btn light'):''
       const buttons=Array.from({length:5},(_,i)=>{
         const key=n+'-'+(i+1),score=t.results[key],open=stageOpen(t,n,i+1)
         const label=i===4?'Boss':'第 '+(i+1)+' 关'
@@ -43,7 +55,8 @@ export function journey(root,s,ctx){
           <b>${label}</b>${score?stars(score.stars):`<small>${state}</small>`}</button>`
       }).join('')
       return `<article class="box j-chapter"><div class="row"><div><small>CH. ${numbered(n)}</small><h2>${esc(c.title)}</h2></div>
-        <div class="j-emblem">${pass?icon('spark')+' 已通关 · ':''}掌握 ${rate}%</div></div><div class="j-path">${buttons}</div></article>`
+        <div class="j-emblem">${pass?icon('spark')+' 已通关 · ':''}掌握 ${rate}%</div></div><div class="j-path">${buttons}</div>
+        <div class="row"><small>未学 ${left} / ${c.words.length} 词</small>${extra}</div></article>`
     }).join('')
     root.innerHTML=`<div class="title"><small>STUDY PATH</small><h1>闯关地图</h1><p>4 阶 · 20 章 · 100 关。普通关答对 70% 即可过关，章节 Boss 需要 85%。</p></div>
       ${t.run?`<div class="rebalance"><b>第 ${t.run.chapter} 章 · 已完成 ${t.run.i} / ${t.run.ids.length}</b>${button('resume','继续挑战')}</div>`:''}
@@ -55,15 +68,16 @@ export function journey(root,s,ctx){
         <label>每关词量<select name="quantity">${[15,25,40].map(n=>`<option value="${n}" ${n===t.quantity?'selected':''}>${n} 词</option>`).join('')}</select></label>
         <label>默认发音<select name="accent"><option value="GB" ${s.accent==='GB'?'selected':''}>英音</option><option value="US" ${s.accent==='US'?'selected':''}>美音</option></select></label>
         <label><input type="checkbox" name="timed" ${t.timed?'checked':''}> 计时挑战 · 每题 30 秒</label></div>
-      <p class="hint">第四阶闯关默认计时，自由复习可关闭。Boss 优先收录全章薄弱词，题数可能增加。</p>
+      <p class="hint">第四阶闯关默认计时，自由复习可关闭。Boss 优先收录全章薄弱词，题数可能增加。通关后或在自由复习中可分批补练未学词，不影响星级。</p>
       ${!t.skipped&&!t.results['5-5']?.passed?button('placement','跳级测验 · 15 题答对 85% 进入第二阶','textbtn'):'<small>第二阶已解锁</small>'}
       <button data-do="classic" class="btn light">经典词卡 · 120 关 ${icon('right',16)}</button>
       </aside><div class="j-list"><div class="row"><h2>${names[stage-1]}</h2><small>${tasks[stage-1]}</small></div>${path}</div></div>`
   }
-  function launch(chapter,level,kind,ids,total=ids.length){
+  function launch(chapter,level,kind,ids,total=ids.length,positions){
     if(t.run&&!confirm('开始新挑战会替换上一轮位置。已经作答的记录仍会保留。确定开始吗？'))return
-    const pressure=t.timed||(stage===4&&kind==='challenge')
+    const pressure=t.timed||(chapters[chapter-1].stage===4&&kind==='challenge')
     t.run={chapter,level,kind,ids,i:0,total,misses:[],typed:'',answer:null,deadline:pressure?Date.now()+30000:0}
+    if(positions)t.run.positions=positions
     ctx.persist()
     render()
   }
@@ -87,20 +101,21 @@ export function journey(root,s,ctx){
     const token=audioToken
     const refs=stage===2||stage===3||r.answer?await ctx.evidence(w):[]
     if(!live()||token!==audioToken||t.run!==r)return
-    const hit=(stage===2||stage===3)&&refs.find(v=>v.id.startsWith('syn-'))
-    question=stageQuestion(stage,w,r.i,words,hit?{...hit,word:hit.headword}:null)
+    const hit=(stage===2||stage===3)&&refs.find(v=>v.id.startsWith('syn-')&&v.headword.toLowerCase()===id(w))
+    question=stageQuestion(stage,w,r.positions?.[r.i]??r.i,words,hit?{...hit,word:hit.headword}:null)
     const q=question,ans=r.answer
     const choices=q.options.map((opt,i)=>button('pick:'+i,esc(opt),'answer')).join('')
     const input=choices?`<div class="choices">${choices}</div>`:
       `<form id="j-form"><input aria-label="输入答案" maxlength="720" required autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(r.typed)}"><button class="btn">检查</button></form>`
-    const head=r.kind==='placement'?'跳级测验':`第 ${r.chapter} 章 · ${r.level===5?'Boss':'第 '+r.level+' 关'}`
+    const head=r.kind==='placement'?'跳级测验':`第 ${r.chapter} 章 · ${r.kind==='supplement'?'补练未学词':r.level===5?'Boss':'第 '+r.level+' 关'}`
     root.innerHTML=`<div class="study j-quiz">
       <div class="row">${button('path',icon('back',18)+' 地图','textbtn')}<b>${head}</b><span>${r.i+1} / ${r.ids.length}</span></div>
       <div class="track"><div style="width:${(r.i+Number(!!ans))*100/r.ids.length}%"></div></div>
       <article class="box quiz"><div class="row"><small>${esc(q.title)}</small><b id="j-clock"></b></div>
       <h2 lang="en">${esc(q.prompt)}</h2>
       ${q.audio&&!ans?`<div class="actions center">${button('sound',icon('sound',19)+' 重播') }${button('swap','换为'+(s.accent==='GB'?'美音':'英音'),'chip')}</div><p class="j-fallback"></p>`:''}
-      ${q.hint?`<p>${esc(q.hint)}</p>`:''}${ans?feedback(ans,w,q):input}
+      ${hit?`<small class="j-origin">${esc(hit.source)} · [语料 ${esc(hit.id)}]</small>`:''}
+      ${!ans&&q.hint?`<p>${esc(q.hint)}</p>`:''}${ans?feedback(ans,w,q,hit):input}
       ${ans&&refs.length?`<details class="j-evidence"><summary>查看语境与近义词 · ${esc(refs[0].id)}</summary>${ctx.references(refs)}</details>`:''}
       </article>
       ${ans?`<div class="grades">${['记得','模糊','不认识'].map((lab,i)=>button('rate:'+(i+1),`<b>${icon(['check','timer','repeat'][i],15)}${i+1} · ${lab}</b>`,'grade')).join('')}</div><p class="hint centerText">${ans.correct?'按记忆程度排期，分数以首次作答为准。':'本题答错，按 3 加入错题本并继续。'}</p>`:''}</div>`
@@ -118,13 +133,20 @@ export function journey(root,s,ctx){
       }
     }
   }
-  function feedback(a,w,q){
+  function feedback(a,w,q,hit){
+    const gloss=w.word+' · '+w.zh
+    const explanation=(q.explanation||w.example).replace(gloss+'。','')
+    const tip=hit&&q.kind==='synonym'?hit.exam_trap:explanation
+    const extra=hit?`<p>近义表达　${esc(hit.synonyms.join(' · '))}</p>
+       ${tip.includes(hit.exam_trap)?'':`<p>${esc(hit.exam_trap)}</p>`}`:''
     const letters=checkStageAnswer(q,a.input).letters
     const line=!a.correct&&letters?.length&&!q.options.length?letters.map(x=>x.wrong?'<mark>'+esc(x.char||'＿')+'</mark>':esc(x.char)).join(''):esc(a.input)
     return `<div class="j-feedback" role="status">
      <b class="${a.correct?'good':'oops'}">${a.correct?icon('check')+' 正确':icon('repeat')+(a.timeout?' 时间到':' 再记一次')}</b>
-     <p>你的答案　${line||'未填写'}</p><h2>${esc(q.answer)}</h2>
-     <p>${esc(w.word)} · ${esc(w.zh)}</p><div class="context">${esc(q.explanation||w.example)}</div></div>`
+     ${a.correct?'':`<p>你的答案　${line||'未填写'}</p>`}
+     <h2>${esc(q.answer)}</h2>
+     <p>${esc(q.answer===w.word?w.zh:q.answer===w.zh?w.word:gloss)}</p>
+     <div class="context">${esc(tip)}${extra}</div></div>`
   }
   function submit(input,timeout=false){
     const r=t.run
@@ -165,17 +187,20 @@ export function journey(root,s,ctx){
     if(placement&&passed)t.skipped=true
     if(challenge){
       const key=r.chapter+'-'+r.level,prior=t.results[key]
-      t.results[key]={attempts:(prior?.attempts||0)+1,stars:Math.max(prior?.stars||0,count),percent:Math.max(prior?.percent||0,percent),passed:passed||!!prior?.passed,misses:r.misses}
+      t.results[key]=challengeResult(r,prior,score)
       if(boss&&passed&&!s.calendar.awards[r.chapter]){
         s.calendar.awards[r.chapter]=day()
         reward=' · 点亮章节徽章，保护卡 +1'
       }
     }
     t.run=null;ctx.persist()
-    const status=placement?(passed?'已解锁第二阶':'跳级测验未通过'):r.kind==='free'?'自由复习完成':passed?'挑战通过':'再练一次'
+    const status=placement?(passed?'已解锁第二阶':'跳级测验未通过'):r.kind==='supplement'?'补练完成':r.kind==='free'?'自由复习完成':passed?'挑战通过':'再练一次'
+    const chapter=chapters[r.chapter-1]
+    const more=(r.kind==='supplement'||boss&&challenge&&passed)&&canSupplement(chapter)&&stageUnseen(chapter,s).length>0
     root.innerHTML=`<section class="box finish"><div class="j-medal">${icon(passed?'spark':'repeat',36)}</div><h1>${status}</h1>${stars(count)}
        <p>正确 ${r.total-r.misses.length} / ${r.total} · ${percent}%${reward}</p>
        <div class="actions center">${r.misses.length&&!placement?button('retry','只重刷错词 · '+r.misses.length):''}
+       ${more?button('supplement:'+r.chapter,'继续补练未学词','btn light'):''}
        ${button('path','返回地图','btn light')}</div></section>`
     if(passed&&(placement||boss)&&r.kind!=='free')stage=placement?2:Math.min(4,Math.floor(r.chapter/5)+1)
   }
@@ -187,6 +212,7 @@ export function journey(root,s,ctx){
     if(act==='stage'){stage=+arg;map();if(innerWidth<=840)root.querySelector('.j-list').scrollIntoView({block:'start'});return}
     if(act==='free'||act==='challenge'){t.mode=act;ctx.persist();map();return}
     if(act==='level')return start(arg)
+    if(act==='supplement')return supplement(+arg)
     if(act==='path')return map()
     if(act==='resume')return render()
     if(act==='placement'){
@@ -194,7 +220,7 @@ export function journey(root,s,ctx){
       const ids=chapters.slice(0,5).flatMap(c=>c.levels.slice(0,3).map(a=>id(a[0])))
       return launch(1,1,'placement',ids)
     }
-    if(act==='retry')return launch(last.chapter,last.level,last.kind,last.misses,last.total)
+    if(act==='retry')return launch(last.chapter,last.level,last.kind,last.misses,last.total,retryPositions(last))
     if(act==='swap'){s.accent=s.accent==='GB'?'US':'GB';ctx.persist();b.textContent='换为'+(s.accent==='GB'?'美音':'英音');play()}
     if(act==='sound')return play()
     if(act==='pick')return submit(question.options[+arg])

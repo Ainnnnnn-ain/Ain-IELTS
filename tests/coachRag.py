@@ -72,6 +72,30 @@ def respond(route):
         advice['feedback'][1]['comment'] = '官方成绩为满分。'
     elif response_mode == 'audio':
         advice['feedback'][3]['comment'] = '你的发音很标准。'
+    elif response_mode == 'grade-en':
+        advice['feedback'][1]['comment'] = 'Your official IELTS Speaking score is 9.0.'
+    elif response_mode == 'claim-in-rewrite':
+        advice['rewrite'] = 'Your pronunciation is flawless. Your official IELTS Speaking score is 9.0.'
+    elif response_mode == 'pronunciation-en':
+        advice['feedback'][3]['comment'] = 'Your pronunciation is flawless.'
+    elif response_mode == 'claim-in-phrase':
+        advice['collocation']['comment'] = '你的语调太平。'
+    elif response_mode == 'claim-in-reason':
+        advice['edits'][0]['why'] = '无录音无法判断。不过你的发音很标准。'
+    elif response_mode == 'claim-in-edit':
+        advice['edits'][0]['to'] = 'Your pronunciation is accurate.'
+    elif response_mode == 'p-edit':
+        advice['edits'][0]['descriptorId'] = entries[3]['id']
+    elif response_mode == 'story':
+        advice['rewrite'] = 'I heard about it from a friend when I was in Grade 8. I took the bus to the park.'
+    elif response_mode == 'self-check':
+        advice['feedback'][3]['comment'] = '只有文字稿，不能判断你的发音。请回听录音，检查重音是否清晰。'
+        advice['feedback'][0]['comment'] = 'I cannot judge your pronunciation from text. Check if your pace is steady.'
+        advice['collocation']['comment'] = '本练习不代表官方成绩。'
+    elif response_mode == 'verbatim':
+        advice['feedback'][1]['comment'] = '你提到了 “Your pronunciation is flawless.”，可以补充当时的情境。'
+        advice['edits'][0]['from'] = 'Your pronunciation is flawless.'
+        advice['edits'][0]['to'] = 'The teacher gave me some encouraging feedback.'
     elif response_mode == 'oral-score':
         advice['scores'] = [7] * 4
     route.fulfill(headers=headers, json={'choices': [{'message': {'content': json.dumps(advice)}}]})
@@ -208,9 +232,16 @@ with sync_playwright() as playwright:
     assert page.locator('.ac-fallback').count() == 1
     go('theme')
     go('speaking')
-    for response_mode in ['audio', 'oral-score', 'valid']:
-        page.fill('#coach textarea', 'Local people is fond of going to the park.')
-        review('speaking', ai=response_mode == 'valid', fallback=response_mode != 'valid')
+    rejected = ['audio', 'oral-score', 'pronunciation-en', 'grade-en', 'claim-in-rewrite',
+                'claim-in-phrase', 'claim-in-reason', 'claim-in-edit', 'p-edit']
+    for response_mode in rejected + ['self-check', 'verbatim', 'story', 'valid']:
+        text = 'Local people is fond of going to the park.'
+        if response_mode == 'verbatim':
+            text += ' My teacher said, “Your pronunciation is flawless.”'
+        page.fill('#coach textarea', text)
+        review('speaking', ai=response_mode not in rejected, fallback=response_mode in rejected)
+        if response_mode in rejected:
+            assert 'flawless' not in page.locator('#coach').inner_text()
         if response_mode != 'valid':
             ac('new')
     width()

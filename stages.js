@@ -83,6 +83,16 @@ function rotate(pool,size,attempts) {
   return Array.from({length:n},(_,i)=>pool[(offset+i)%pool.length])
 }
 
+// Exposure and mastery are separate. A fuzzy answer still counts as seen,
+// and is selected for the Boss by the weakness rules below.
+export function stageUnseen(chapter,state) {
+  const seen=new Set((state.history||[]).map(entry=>entry.word))
+  return chapter.words.filter(w=>{
+    const key=wordKey(w)
+    return !state.cards?.[key]&&!state.errors?.[key]&&!seen.has(key)
+  })
+}
+
 function bossDeck(chapter,state,size,attempts) {
   const missed=new Set()
   for(let level=1;level<=5;level++){
@@ -100,7 +110,12 @@ function bossDeck(chapter,state,size,attempts) {
   // Leave room for fresh core words and rotate other examples on later visits.
   const coreCount=Math.min(core.length,Math.max(Math.ceil(size/4),size-weak.length-rest.length))
   const regular=rotate(core,coreCount,attempts)
-  regular.push(...rotate(rest,Math.max(0,size-weak.length-regular.length),attempts))
+  const unseen=new Set(stageUnseen(chapter,state))
+  const fresh=rest.filter(w=>unseen.has(w))
+  const familiar=rest.filter(w=>!unseen.has(w))
+  const remaining=()=>Math.max(0,size-weak.length-regular.length)
+  regular.push(...rotate(fresh,remaining(),attempts))
+  regular.push(...rotate(familiar,remaining(),attempts))
   const review=rotate(weak,weak.length,attempts)
   const mixed=[], total=review.length+regular.length
   let r=0, c=0

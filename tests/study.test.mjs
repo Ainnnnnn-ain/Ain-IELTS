@@ -270,3 +270,11 @@ test('v2 import retains learning settings and only permitted fields',()=>{
   const saved=restore({...s,version:2,unexpected:'drop',bookmarks:['cabin','cabin','constructor']})
   assert.deepEqual(saved,{...s,history:[]})
 })
+
+test('built-in cards supply bilingual phrase prompts without corrupted pronunciation markers',()=>{
+  for(const w of words){
+    assert.match(w.collZh,/\p{Script=Han}/u,w.word)
+    assert.doesNotMatch(w.root,/[\u0400-\u04ff^]/u,w.word)
+    assert.equal(w.coll.match(new RegExp('\\b'+w.word+'\\b','gi'))?.length,1,w.word)
+  }
+})
