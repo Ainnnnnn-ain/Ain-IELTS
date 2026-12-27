@@ -1,5 +1,11 @@
 # Ain-IELTS
 
+## 2026-12-27 22:50 · 续跑指令（请立即继续执行）
+上次任务停在 `18:20 制作中` 未收口。请立即用 `/goal` 模式**继续完整跑完** [`feedback/ain_ielts_goal.md`](feedback/ain_ielts_goal.md) 中的词汇学习模块升级需求：
+1. 先检查当前代码与 `STATUS.md`，保留已完成成果，补齐所有未完成项；
+2. 严禁中途停止，务必跑通完整构建与本地自测（`node build.mjs`、`npm test`、离线 `preview.html` 验证零报错）；
+3. 全部验收通过后提交代码，并将 `STATUS.md` 更新为 `已完成`（附验收记录）。
+
 ## 2026-12-27 · 当前开发任务
 看下feedback里上传的新需求文档，用/goal模式跑。
 
