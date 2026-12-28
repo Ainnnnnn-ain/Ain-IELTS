@@ -686,6 +686,43 @@ function recallPhrase(w){
     form.querySelector('.actions button').focus()
   }
 }
+const ratings=['认识','模糊','不认识']
+const defaultKeys=[' ','a','d']
+const choices=[...' abcdefghijklmnopqrstuvwxyz0123456789']
+const keyName=k=>k===' '?'空格':k.toUpperCase()
+const keyStore='ain-ielts.gradeKeys.v1'
+function validKeys(keys){
+  return Array.isArray(keys)&&keys.length===3&&new Set(keys).size===3&&keys.every(k=>choices.includes(k))
+}
+let gradeKeys=defaultKeys
+try{
+  const saved=JSON.parse(localStorage.getItem(keyStore))
+  if(validKeys(saved))gradeKeys=saved
+}catch{}
+
+function editKeys(){
+  const fields=ratings.map((name,i)=>`<label>${name}
+    <select>${choices.map(k=>`<option value="${k}" ${gradeKeys[i]===k?'selected':''}>${keyName(k)}</option>`).join('')}</select></label>`).join('')
+  popup('背词快捷键',`<p>正面按空格查看释义，翻开后按以下快捷键评分。</p>
+    <form id="gradeKeys"><div class="actions">${fields}</div>
+    <p role="alert"></p><div class="actions"><button type="button" class="chip">恢复默认</button>
+    <button class="btn">保存</button></div></form>`)
+  const form=pop.querySelector('form')
+  const selects=[...form.querySelectorAll('select')]
+  form.querySelector('.chip').onclick=()=>selects.forEach((el,i)=>el.value=defaultKeys[i])
+  form.onsubmit=e=>{
+    e.preventDefault()
+    const keys=selects.map(el=>el.value)
+    const error=form.querySelector('[role=alert]')
+    if(!validKeys(keys)){error.textContent='三个快捷键不能重复';return}
+    try{localStorage.setItem(keyStore,JSON.stringify(keys))}
+    catch{error.textContent='浏览器无法保存快捷键';return}
+    gradeKeys=keys
+    pop.close()
+    card()
+  }
+}
+
 function card(){
   if(!session)return
   stopSound()
@@ -695,8 +732,8 @@ function card(){
   const reading=arr.slice(0,i).includes(w)?'本轮回炉':review?'到期与错词回顾':title
   const link=encodeURIComponent(w.word.toLowerCase().replaceAll(' ','-'))
   const info=(label,value)=>value?`<div><small>${label}</small>${esc(value)}</div>`:''
-  main.innerHTML=`<div class="study">
-   <div class="row">${tool('home','back','暂停并退出')}<b>${esc(reading)}</b><span>${i+1} / ${arr.length}</span></div>${progress(i+1,arr.length)}
+  main.innerHTML=`<div class="study recall">
+   <div class="row">${tool('home','back','暂停并退出')}<b>${esc(reading)}</b><span>${button('grade-keys','快捷键','textbtn keys')} ${i+1} / ${arr.length}</span></div>${progress(i+1,arr.length)}
    ${session.slot==='short'?`<div class="shortRow">${icon('timer',17)}<b id="short-clock">${clockText(session.ms)}</b><small>剩余时间</small>${button('home','提前结束，保留进度','textbtn')}</div>`:''}
    <article class="box flash${flip?' turned':''}">
    <div class="tag">${esc(w.skill||'我的词书')} · ${esc(w.topic||title)}</div>
@@ -709,8 +746,8 @@ function card(){
    <div class="j-context">${button('evidence',icon('book',16)+' 查看真题语境与练习句','textbtn')}</div>
    <div class="dict"><a target="_blank" rel="noopener noreferrer" href="https://www.oxfordlearnersdictionaries.com/definition/english/${link}">牛津词典 ↗</a><a target="_blank" rel="noopener noreferrer" href="https://dictionary.cambridge.org/dictionary/english/${link}">剑桥词典 ↗</a></div>
    </article>
-   ${flip?`<div class="grades">${['记得','模糊','不认识'].map((r,j)=>button('rate:'+(j+1),`<b>${icon(['check','timer','repeat'][j],15)}${j+1} · ${r}</b><small>${[forecast.interval+' 天后','明日优先','马上回炉'][j]}</small>`,'grade')).join('')}</div>
-   <p class="hint centerText">选「记得」预计 ${forecast.due} 复习 · 模糊词将在本轮后段重测</p>`:''}
+   ${flip?`<div class="grades">${ratings.map((r,j)=>button('rate:'+(j+1),`<b>${icon(['check','timer','repeat'][j],15)}${r} <kbd>${keyName(gradeKeys[j])}</kbd></b><small>${[forecast.interval+' 天后','明日优先','马上回炉'][j]}</small>`,'grade')).join('')}</div>
+   <p class="hint centerText">选「认识」预计 ${forecast.due} 复习 · 模糊词将在本轮后段重测</p>`:''}
    <p class="hint centerText">${left()?'再掌握 '+left()+' 个词就能打卡':'今日打卡完成'}</p></div>`
   window.scrollTo(0,0)
 }
@@ -927,6 +964,7 @@ document.addEventListener('click',async e=>{
     case 'unit':return startUnit(n)
     case 'review':return start(due(),'到期复习')
     case 'retry':return start(errors(),'错题回炉')
+    case 'grade-keys':return editKeys()
     case 'flip':session.flip=!session.flip;checkpoint();return card()
     case 'rate':return submitOnce(()=>rate(n))
     case 'sound':s.accent=arg;persist()
@@ -958,9 +996,21 @@ document.addEventListener('click',async e=>{
   }
 })
 document.addEventListener('keydown',e=>{
-  if(!session||session.busy||e.repeat||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]')||e.target.matches('input,textarea,select'))return
-  if(e.code==='Space'){e.preventDefault();if(!fresh())return;session.flip=!session.flip;checkpoint();card()}
-  if(/^[1-3]$/.test(e.key)&&session.flip){e.preventDefault();submitOnce(()=>rate(+e.key))}
+  if(!session||e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||
+    document.querySelector('dialog[open]')||e.target.isContentEditable||e.target.closest('input,textarea,select'))return
+  const key=e.key.toLowerCase()
+  const legacy=gradeKeys.every((k,i)=>k===defaultKeys[i])&&/^[1-3]$/.test(key)
+  const rating=legacy?Number(key):gradeKeys.indexOf(key)+1
+  if(key!==' '&&(!session.flip||!rating))return
+  if(key===' '&&e.target.closest('button:focus-visible,a:focus-visible')&&!e.repeat)return
+  e.preventDefault()
+  if(session.busy||e.repeat)return
+  if(!session.flip){
+    if(!fresh())return
+    session.flip=true
+    checkpoint()
+    card()
+  }else if(rating)submitOnce(()=>rate(rating))
 })
 function refreshHome(){
   if(view==='home'&&!document.querySelector('dialog[open]')&&fresh())go()
