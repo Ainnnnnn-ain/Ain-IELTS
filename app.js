@@ -30,9 +30,22 @@ function warnStorage(){
   warning.innerHTML=damaged?'读取失败，已保护原始存档。可到词库恢复备份。'+button('raw','下载原始存档','chip')+button('export','导出当前进度','chip'):
     '进度只保留在本页，暂时不要刷新。请先导出备份，再清理空间或重试。'+button('export','导出备份','chip')+button('retry-save','重试保存','chip')
 }
+const legacyWordAliases={enroll:'enrol',fiber:'fibre',skeptical:'sceptical',favorable:'favourable',facility:'facilities'}
+function migrateLegacyAliases(state){
+  if(!state||typeof state!=='object')return
+  for(const [oldK,newK] of Object.entries(legacyWordAliases)){
+    if(state.cards?.[oldK]&&!state.cards[newK])state.cards[newK]=state.cards[oldK]
+    delete state.cards?.[oldK]
+    if(state.errors?.[oldK]){state.errors[newK]=(state.errors[newK]||0)+state.errors[oldK];delete state.errors[oldK]}
+  }
+  for(const r of Object.values(state.runs||{})){
+    if(Array.isArray(r?.ids))r.ids=r.ids.map(k=>legacyWordAliases[k]||k)
+  }
+}
 function adopt(raw){
   const obj=raw===null?null:JSON.parse(raw)
   s=raw===null?initial():restore(obj)
+  migrateLegacyAliases(s)
   keepProgress(obj?.version===1)
   baseline=raw
   syncWeakness(s)
@@ -218,6 +231,10 @@ function home(){
   const errTip=err?'错题本高频词：'+errList.slice(0,6).map(w=>w.word).join(' · '):'暂无未掌握错词'
   const deckPct=Math.min(100,Math.round(masteredTotal*100/Math.max(1,allDeck.length)))
 
+  const allScenes=sceneSummary(allDeck)
+  // 精选展示当前场景及高频真经章节，填满首屏底部视觉节奏且支持一键开刷
+  const orderedScenes=[...allScenes.slice(Math.max(0,scene.id-1)),...allScenes.slice(0,Math.max(0,scene.id-1))]
+
   return `<div class="c-home">
     <div class="c-lead">
       <section class="c-hero">
@@ -248,22 +265,29 @@ function home(){
 
       <aside class="box c-ring-card">
         <div class="c-ring-top">
-          <b>今日打卡</b>
-          <div>
-            <button type="button" class="tool" data-do="weekly" data-tip="查看近 7 日四科掌握度与错词分析周报" aria-label="学习周报">${icon('note',18)}</button>
-            <button type="button" class="tool" data-do="profile" data-tip="年度打卡热力图、保护卡与每日提醒" aria-label="打卡日历">${icon('timer',18)}</button>
-            <button type="button" class="tool" data-do="goal" data-tip="调整每日背词目标（当前 ${s.goal} 词/天）" aria-label="修改每日目标">${icon('edit',18)}</button>
+          <div class="c-ring-heading">
+            <h2>今日打卡</h2>
+            <small>${today().done?'今日已达标 ✓':'每日目标 '+s.goal+' 词'}</small>
+          </div>
+          <div class="c-ring-tools">
+            <button type="button" class="c-icon-pill" data-do="weekly" data-tip="查看近 7 日四科掌握度与错词分析周报">${icon('note',15)}<span>周报</span></button>
+            <button type="button" class="c-icon-pill" data-do="profile" data-tip="年度打卡热力图、连胜保护卡与每日提醒">${icon('timer',15)}<span>日历</span></button>
           </div>
         </div>
         <div class="c-ring-body">
-          <svg class="c-ring-svg" viewBox="0 0 80 80" aria-hidden="true">
-            <circle class="c-ring-track" cx="40" cy="40" r="34" fill="none" stroke-width="7"/>
-            <circle class="c-ring-bar" cx="40" cy="40" r="34" fill="none" stroke-width="7" stroke-linecap="round"
-              stroke-dasharray="${circ}" stroke-dashoffset="${offset}" transform="rotate(-90 40 40)"/>
-          </svg>
+          <div class="c-ring-wrap">
+            <svg class="c-ring-svg" viewBox="0 0 80 80" aria-hidden="true">
+              <circle class="c-ring-track" cx="40" cy="40" r="34" fill="none" stroke-width="7"/>
+              <circle class="c-ring-bar" cx="40" cy="40" r="34" fill="none" stroke-width="7" stroke-linecap="round"
+                stroke-dasharray="${circ}" stroke-dashoffset="${offset}" transform="rotate(-90 40 40)"/>
+            </svg>
+            <em class="c-ring-pct">${pct}%</em>
+          </div>
           <div class="c-ring-num">
-            <div><strong>${count}</strong> <span>/ ${s.goal}</span></div>
-            <div class="c-streak-pill" data-tip="连续打卡 ${streak(s)} 天 · 累计获得 ${s.xp} XP">${flame} 连续 ${streak(s)} 天</div>
+            <button type="button" class="c-goal-btn" data-do="goal" data-tip="点击修改每日背词目标（当前 ${s.goal} 词/天）">
+              <strong>${count}</strong><span>/ ${s.goal} 词</span>${icon('edit',14)}
+            </button>
+            <div class="c-streak-pill" data-tip="连续打卡 ${streak(s)} 天 · 累计获得 ${s.xp} XP">${flame} 连续 ${streak(s)} 天 · ${s.xp} XP</div>
           </div>
         </div>
         <div class="c-week-dots">
@@ -301,9 +325,9 @@ function home(){
           <div class="c-bento-title"><i class="tile violet">${icon('link',20)}</i><div><b>同义词训练馆</b><small>真经 22 场景 · ${SYNONYM_CLUSTERS.length}+ 词群</small></div></div>
           ${button('synonyms','进入'+icon('next',14),'textbtn')}
         </div>
-        <div class="c-bento-visual">
+        <div class="c-bento-visual grid2">
           <span class="c-mini-chip accent" data-preview-word="${esc(a[0].word)}">${esc(a[0].word)}</span>
-          ${sampleSyns.map(sy=>`<span class="c-mini-chip" data-preview-word="${esc(sy.term)}" data-preview-zh="${esc(sy.zh)}" data-preview-coll="${esc(sy.coll)}" data-preview-role="${esc(sy.role)}" data-preview-nuance="${esc(sy.nuance)}">↔ ${esc(sy.term)}</span>`).join('')}
+          ${sampleSyns.slice(0,3).map(sy=>`<span class="c-mini-chip" data-preview-word="${esc(sy.term)}" data-preview-zh="${esc(sy.zh)}" data-preview-coll="${esc(sy.coll)}" data-preview-role="${esc(sy.role)}" data-preview-nuance="${esc(sy.nuance)}">↔ ${esc(sy.term)}</span>`).join('')}
         </div>
       </div>
 
@@ -312,7 +336,7 @@ function home(){
           <div class="c-bento-title"><i class="tile sky">${icon('map',20)}</i><div><b>四阶闯关与快练</b><small>${s.trail.run?'第 '+s.trail.run.chapter+' 章进行中':'20 章 100 关 · 4 种题型'}</small></div></div>
           ${button(s.trail.run?'challenge':'map',(s.trail.run?'继续':'闯关')+icon('next',14),'textbtn')}
         </div>
-        <div class="c-bento-visual">
+        <div class="c-bento-visual grid2">
           ${games.map(([g,,t,d])=>`<button type="button" class="c-mini-chip" data-do="play:${g}" data-tip="${esc(t+'：'+d)}">${t}</button>`).join('')}
         </div>
       </div>
@@ -322,13 +346,34 @@ function home(){
           <div class="c-bento-title"><i class="tile mint">${icon('mic',20)}</i><div><b>AI 听说读写</b><small>${esc(coachProvider()||'离线智能陪练可用')}</small></div></div>
           ${button('speaking','开练'+icon('next',14),'textbtn')}
         </div>
-        <div class="c-bento-visual">
+        <div class="c-bento-visual grid2">
           <button type="button" class="c-mini-chip" data-do="speaking" data-tip="Part 1/2/3 真人语音跟练与四维提分替换">口语模考</button>
           <button type="button" class="c-mini-chip" data-do="writing" data-tip="Task 1/2 官方四维评分与逐句平替升级">作文批改</button>
           <button type="button" class="c-mini-chip" data-do="generate" data-tip="用今日错词自动串成雅思短阅读或口语题">错词串题</button>
+          <button type="button" class="c-mini-chip" data-do="targeted" data-tip="抽取近期易错与薄弱词进行 10 题快测">靶向补弱</button>
         </div>
       </div>
     </div>
+
+    <section class="box c-scene-shelf" aria-label="雅思词汇真经 22 大场景">
+      <div class="c-shelf-head">
+        <div class="c-shelf-title"><b>刘洪波《雅思词汇真经》22 大场景</b><small>碰一碰预览核心词 · 点击进入对应场景同义词与词卡</small></div>
+        ${button('synonyms','全部 22 章'+icon('next',13),'textbtn')}
+      </div>
+      <div class="c-shelf-track">
+        ${orderedScenes.map(sc=>{
+          const doneCount=sc.words.filter(passed).length
+          const spct=Math.min(100,Math.round(doneCount*100/Math.max(1,sc.count)))
+          const sample=sc.words.slice(0,5).map(w=>w.word).join(' · ')
+          return `<button type="button" class="c-scene-tile ${sc.id===scene.id?'current':''}" data-do="scene-syn:${sc.id}"
+            data-tip="${esc(sc.code+' '+sc.title+'（'+sc.focus+'）· 含 '+sample+' 等 '+sc.count+' 词')}">
+            <div class="c-st-top"><em>${sc.code}</em><span>${doneCount}/${sc.count}</span></div>
+            <b>${esc(sc.title)}</b>
+            <i class="c-st-bar"><u style="width:${spct}%"></u></i>
+          </button>`
+        }).join('')}
+      </div>
+    </section>
   </div>`
 }
 function quick(act,i,t,num,color){
@@ -1268,12 +1313,14 @@ function positionHover(anchor){
   if(!hoverEl||!anchor?.isConnected)return
   const rect=anchor.getBoundingClientRect()
   const w=hoverEl.offsetWidth||290, h=hoverEl.offsetHeight||120
+  const mobileBottomNav=window.innerWidth<=840?74:12
+  const maxTop=Math.max(12,window.innerHeight-h-mobileBottomNav)
   let left=rect.left+rect.width/2-w/2
   left=Math.max(12,Math.min(window.innerWidth-w-12,left))
   let topPos=rect.top-h-10
-  if(topPos<12)topPos=Math.min(window.innerHeight-h-12,rect.bottom+10)
+  if(topPos<12)topPos=Math.min(maxTop,rect.bottom+10)
   hoverEl.style.left=Math.round(left)+'px'
-  hoverEl.style.top=Math.round(topPos)+'px'
+  hoverEl.style.top=Math.round(Math.max(12,Math.min(maxTop,topPos)))+'px'
 }
 function showHoverFor(target){
   if(!hoverEl)return
@@ -1338,6 +1385,18 @@ document.addEventListener('focusout',e=>{
   if(hoverEl&&e.relatedTarget&&hoverEl.contains(e.relatedTarget))return
   if(hoverAnchor)hideHover()
 })
+// 移动端触屏轻点预览支持（点同义词芯片先弹悬浮速览卡，点空白处关闭）
+document.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch')return
+  if(hoverEl&&!hoverEl.hidden&&hoverEl.contains(e.target))return
+  const t=e.target.closest('[data-preview-word],[data-tip]')
+  if(!t){if(hoverAnchor)hideHover(true);return}
+  const isPurePreview=!t.dataset.do||t.classList.contains('syn-pill')||t.classList.contains('c-mini-chip')||t.classList.contains('flash-front-syn')
+  if(isPurePreview&&hoverAnchor!==t){
+    e.preventDefault()
+    showHoverFor(t)
+  }
+},{passive:false})
 window.addEventListener('scroll',()=>{if(hoverAnchor)hideHover(true)},{passive:true})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideHover(true)})
 

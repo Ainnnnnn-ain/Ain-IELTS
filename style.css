@@ -315,7 +315,8 @@ main:has(>.recall){margin-block:8px}
 }
 @media(max-width:840px){
   body:has(.recall){display:flex;flex-direction:column;min-height:100dvh}
-  body:has(.recall) #top{order:1;position:static;margin-top:auto}
+  body:has(.recall) #top{order:1;position:relative;z-index:5;margin-top:auto}
+  body:has(.recall) #top::before{display:none}
   body:has(.recall) #top .bar{width:100%;min-height:0}
   body:has(.recall) #top :is(.brand,.tools){display:none}
   body:has(.recall) #top nav{position:static;width:100%}

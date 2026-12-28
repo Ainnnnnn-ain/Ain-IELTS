@@ -282,7 +282,7 @@ export const SYNONYM_CLUSTERS = [
     {w:'foster', zh:'v. 培养，促进；抚育', pos:'v.', role:'写作 7.5+', coll:'foster creativity', nuance:'正向促成好品质、合作氛围的绝佳动词'},
     {w:'motivate', zh:'v. 激励，激发动力', pos:'v.', role:'核心词', coll:'motivate learners', nuance:'强调赋予内在动机（motivate sb. to do）'},
     {w:'trigger', zh:'v. 触发，引发（连锁反应）', pos:'v.', role:'阅读写作', coll:'trigger a crisis', nuance:'多用于迅速引发某种反应、疾病或社会事件'},
-    {w:'curb', zh:'v. 遏制，抑制', pos:'v.', role:'写作 7.5+', coll:'curb inflation', nuance:'短小精悍的高分词，替换 control / limit 负面趋势'}
+    {w:'stimulate', zh:'v. 刺激，激发（增长/兴趣）', pos:'v.', role:'全科王牌', coll:'stimulate economic growth', nuance:'经济、科技与教育类大作文替换 encourage / boost'}
   ]},
 
   // Ch.21 身心健康
@@ -344,7 +344,7 @@ export const SYNONYM_CLUSTERS = [
     {w:'adverse', zh:'adj. 不利的，负面的', pos:'adj.', role:'全科王牌', coll:'adverse effects', nuance:'常修饰 effect / weather / condition，不修饰人'},
     {w:'detrimental', zh:'adj. 有害的，造成损害的', pos:'adj.', role:'写作 7.5+', coll:'detrimental to health', nuance:'大作文替换 harmful to 的黄金书面词'},
     {w:'hazardous', zh:'adj. 高危的，有毒害的', pos:'adj.', role:'阅读高频', coll:'hazardous waste', nuance:'多指危及生命健康的化学物、废料或环境'},
-    {w:'chronic', zh:'adj. 长期顽固的，慢性的', pos:'adj.', role:'阅读写作', coll:'chronic shortage', nuance:'除疾病外，chronic shortage 指长期难以缓解的短缺'}
+    {w:'harmful', zh:'adj. 有害的，致损的', pos:'adj.', role:'基础核心', coll:'harmful emissions', nuance:'日常与书面通用，写作进阶可替换为 detrimental'}
   ]},
   {id:'cx-06', scene:8, tag:'阅读替换', title:'支持与拥护（阅读态度题）', anchor:'advocate', items:[
     {w:'advocate', zh:'v. 倡导，主张 n. 拥护者', pos:'v.', role:'全科王牌', coll:'advocate reform', nuance:'阅读观点题高频替换 support / argue for（后接名词/doing）'},
@@ -394,11 +394,11 @@ export const SYNONYM_CLUSTERS = [
     {w:'prestigious', zh:'adj. 声望极高的，名牌的', pos:'adj.', role:'全科高分', coll:'prestigious university', nuance:'修饰名校、大奖或机构的首选高分词'},
     {w:'iconic', zh:'adj. 标志性的，象征性的', pos:'adj.', role:'口语建筑', coll:'iconic landmark', nuance:'口语 P2 描述城市地标建筑与经典设计的神词'}
   ]},
-  {id:'cx-14', scene:5, tag:'写作升级', title:'培养与灌输（教育类 Task 2）', anchor:'nurture', items:[
-    {w:'nurture', zh:'v./n. 培育，熏陶（后天培养）', pos:'v.', role:'教育王牌', coll:'nature versus nurture', nuance:'先天基因 nature 与后天教育环境 nurture 经典对举'},
+  {id:'cx-14', scene:5, tag:'写作升级', title:'启迪与灌输（教育类 Task 2）', anchor:'instil', items:[
     {w:'instil', zh:'v. 循序渐进地灌输，培养', pos:'v.', role:'写作 7.5+', coll:'instil discipline in children', nuance:'教育类高分搭配：instil values / confidence in sb.'},
     {w:'equip', zh:'v. 使具备（技能/素质）；配备', pos:'v.', role:'写作王牌', coll:'equip students with skills', nuance:'替换 give students skills 的满分句式'},
-    {w:'enlighten', zh:'v. 启发，开导，阐明', pos:'v.', role:'写作升级', coll:'enlightening lecture', nuance:'指打破无知偏见，带来思想上的启发'}
+    {w:'enlighten', zh:'v. 启发，开导，阐明', pos:'v.', role:'写作升级', coll:'enlightening lecture', nuance:'指打破无知偏见，带来思想上的启发'},
+    {w:'inspire', zh:'v. 鼓舞，激发灵感', pos:'v.', role:'全科高频', coll:'inspire curiosity', nuance:'口语描述好老师或偶像最自然的动词'}
   ]},
   {id:'cx-15', scene:15, tag:'阅读替换', title:'限制与禁止（政策法规）', anchor:'restrict', items:[
     {w:'restrict', zh:'v. 限制，约束', pos:'v.', role:'核心词', coll:'restrict access to', nuance:'控制数量、范围或准入权限'},
@@ -591,10 +591,16 @@ export function richSynonymsFor(w, deck = words) {
     }
   }
 
-  // 3. 补充全词库反向同义词边与共链同义词（如共享同一替换目标的同词性单词）
+  // 3. 补充全词库反向同义词边与共链同义词（校验中文核心义项重叠，防止 deposit 押金 ↔ sediment 沉积物 等熟词多义串义）
+  const zhOverlap = (a, b) => {
+    const sa = a.replace(/^[a-z./]+\s*/i, '').replace(/[，、；,;\s（）()]/g, '')
+    const sb = b.replace(/^[a-z./]+\s*/i, '').replace(/[，、；,;\s（）()]/g, '')
+    for (const ch of sa) if (/[\u4e00-\u9fa5]/.test(ch) && sb.includes(ch)) return true
+    return false
+  }
   for (const peer of idx.reverseSyn.get(key) || []) {
     if (out.length >= 5) break
-    if (!pos || !peer.pos || peer.pos === pos) {
+    if ((!pos || !peer.pos || peer.pos === pos) && zhOverlap(w.zh, peer.zh)) {
       pushTerm(peer.word, -1, null, skillRole[peer.skill] || '双向同义')
     }
   }
@@ -603,7 +609,9 @@ export function richSynonymsFor(w, deck = words) {
     const shared = idx.bySharedSyn.get((w.pos || '') + '|' + raw.trim().toLowerCase()) || []
     for (const peer of shared) {
       if (out.length >= 4) break
-      if (peer.word.toLowerCase() !== key) pushTerm(peer.word, -1, null, skillRole[peer.skill] || '同义词链')
+      if (peer.word.toLowerCase() !== key && zhOverlap(w.zh, peer.zh)) {
+        pushTerm(peer.word, -1, null, skillRole[peer.skill] || '同义词链')
+      }
     }
   }
 

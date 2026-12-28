@@ -26,10 +26,12 @@ test('Liu Hongbo 22 IELTS scenes partition all 3,080 words with zero empty chapt
   assert.equal(sceneForWord({word: 'fabric', zh: 'n. 织物', topic: '工业与材料'}, words).title, '时尚潮流')
 })
 
-test('curated synonym clusters cover all 22 chapters and enrich flashcards cleanly', () => {
+test('curated synonym clusters have zero duplicate items across clusters and enrich flashcards cleanly', () => {
   assert.ok(SYNONYM_CLUSTERS.length >= 45)
   const scenesCovered = new Set(SYNONYM_CLUSTERS.map(c => c.scene))
   assert.equal(scenesCovered.size, 22)
+  const allClusterWords = SYNONYM_CLUSTERS.flatMap(c => c.items.map(it => it.w.toLowerCase()))
+  assert.equal(new Set(allClusterWords).size, allClusterWords.length, 'no duplicate words across curated clusters')
   let multiCount = 0
   for (const w of words) {
     const rich = richSynonymsFor(w, words)
@@ -51,6 +53,18 @@ test('curated synonym clusters cover all 22 chapters and enrich flashcards clean
   assert.ok(multiCount >= 900, `expected >=900 multi-synonym cards, got ${multiCount}`)
   const preview = wordPreviewData('mitigate', words)
   assert.ok(preview && preview.zh && preview.syns.length > 0)
+})
+
+test('all 3,080 words have zero UK/US duplicate cards, zero repeated examples, cn, or hooks', () => {
+  const byLower = new Set(words.map(w => w.word.trim().toLowerCase()))
+  assert.equal(byLower.size, 3080)
+  for (const [uk, us] of [['enrol','enroll'],['fibre','fiber'],['sceptical','skeptical'],['favourable','favorable'],['facilities','facility']]) {
+    assert.ok(byLower.has(uk), `canonical ${uk} present`)
+    assert.ok(!byLower.has(us), `duplicate ${us} removed`)
+  }
+  assert.equal(new Set(words.map(w => w.example)).size, 3080, 'unique examples')
+  assert.equal(new Set(words.map(w => w.cn)).size, 3080, 'unique cn translations')
+  assert.equal(new Set(words.map(w => w.hook)).size, 3080, 'unique memory hooks')
 })
 
 test('synonym drills build valid 4-option reading replacement and writing upgrade questions', () => {
