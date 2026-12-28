@@ -1,7 +1,7 @@
 import {words} from './words.js'
 import {icon} from './art.js'
 
-// 刘洪波《雅思词汇真经》经典 22 大核心场景体系
+// 雅思词汇 经典 22 大核心场景体系
 export const ZHENJING_SCENES = [
   {id:1, code:'Ch.01', title:'自然地理', focus:'听力 S4 · 阅读自然', cue:'大气地壳 · 地貌气候 · 自然灾变'},
   {id:2, code:'Ch.02', title:'植物研究', focus:'阅读高频 · 听力植物', cue:'光合繁衍 · 农林作物 · 植被演化'},
@@ -27,14 +27,14 @@ export const ZHENJING_SCENES = [
   {id:22, code:'Ch.22', title:'时间日期', focus:'听力细节 · 图表写作衔接', cue:'时序周期 · 频度演进 · 程度副词'}
 ]
 
-// 覆盖《雅思词汇真经》22 大场景的高频逻辑词群与剑桥真题同义替换链
+// 覆盖22 大场景的高频逻辑词群与剑桥真题同义替换链
 export const SYNONYM_CLUSTERS = [
   // Ch.01 自然地理
   {id:'c01-1', scene:1, tag:'逻辑词群', title:'灾难与浩劫', anchor:'disaster', items:[
     {w:'disaster', zh:'n. 灾难，灾祸', pos:'n.', role:'核心词', coll:'natural disaster', nuance:'通用高频词，指造成严重损失的自然或人为灾害'},
     {w:'catastrophe', zh:'n. 大灾难，浩劫', pos:'n.', role:'写作升级', coll:'environmental catastrophe', nuance:'程度最重，强调颠覆性、不可逆的巨大浩劫'},
     {w:'calamity', zh:'n. 灾祸，不幸事件', pos:'n.', role:'阅读替换', coll:'avert a calamity', nuance:'书面正式语，强调带来深重苦难的灾变'},
-    {w:'mishap', zh:'n. 小事故，小灾难', pos:'n.', role:'口语地道', coll:'minor mishap', nuance:'真经对比词：指无大碍的小插曲、小意外'},
+    {w:'mishap', zh:'n. 小事故，小灾难', pos:'n.', role:'口语地道', coll:'minor mishap', nuance:'对比词：指无大碍的小插曲、小意外'},
     {w:'hazard', zh:'n. 隐患，危险源', pos:'n.', role:'阅读高频', coll:'pose a hazard', nuance:'侧重潜在的物理或环境风险源'}
   ]},
   {id:'c01-2', scene:1, tag:'阅读替换', title:'侵蚀与恶化', anchor:'erosion', items:[
@@ -44,10 +44,10 @@ export const SYNONYM_CLUSTERS = [
     {w:'deterioration', zh:'n. 恶化，变质', pos:'n.', role:'阅读替换', coll:'rapid deterioration', nuance:'强调状况、关系或气候比原来变糟'}
   ]},
   {id:'c01-3', scene:1, tag:'逻辑词群', title:'地貌与海拔', anchor:'altitude', items:[
-    {w:'altitude', zh:'n. 海拔，高度', pos:'n.', role:'核心词', coll:'at high altitude', nuance:'真经核心词：alt(高)+itude，指离海平面的高度'},
+    {w:'altitude', zh:'n. 海拔，高度', pos:'n.', role:'核心词', coll:'at high altitude', nuance:'核心词：alt(高)+itude，指离海平面的高度'},
     {w:'elevation', zh:'n. 海拔，隆起高地', pos:'n.', role:'阅读替换', coll:'steep elevation', nuance:'地理阅读常用来替换 altitude'},
     {w:'summit', zh:'n. 顶峰；峰会', pos:'n.', role:'一词多义', coll:'reach the summit', nuance:'既指山峰最高点，也指政府首脑峰会'},
-    {w:'horizon', zh:'n. 地平线；眼界', pos:'n.', role:'写作活用', coll:'broaden horizons', nuance:'真经必背搭配：broaden one’s horizons 开阔眼界'},
+    {w:'horizon', zh:'n. 地平线；眼界', pos:'n.', role:'写作活用', coll:'broaden horizons', nuance:'必背搭配：broaden one’s horizons 开阔眼界'},
     {w:'terrain', zh:'n. 地形，地势', pos:'n.', role:'阅读高频', coll:'rugged terrain', nuance:'指某一区域的自然地表形态'}
   ]},
   {id:'c01-4', scene:1, tag:'写作升级', title:'干旱与匮乏', anchor:'scarce', items:[
@@ -61,7 +61,7 @@ export const SYNONYM_CLUSTERS = [
   {id:'c02-1', scene:2, tag:'逻辑词群', title:'植物与植被', anchor:'vegetation', items:[
     {w:'vegetation', zh:'n. 植被，草木总称', pos:'n.', role:'核心词', coll:'dense vegetation', nuance:'不可数集合名词，指某地区植物总称'},
     {w:'flora', zh:'n. 植物群', pos:'n.', role:'阅读学术', coll:'flora and fauna', nuance:'常与 fauna（动物群）并列构成动植物群'},
-    {w:'botany', zh:'n. 植物学', pos:'n.', role:'真经词群', coll:'structural botany', nuance:'剑桥阅读高频学科背景词'},
+    {w:'botany', zh:'n. 植物学', pos:'n.', role:'词群', coll:'structural botany', nuance:'剑桥阅读高频学科背景词'},
     {w:'shrub', zh:'n. 灌木', pos:'n.', role:'听力细节', coll:'low shrubs', nuance:'听力地图/花园场景常考低矮灌木丛'},
     {w:'foliage', zh:'n. 枝叶（总称）', pos:'n.', role:'阅读替换', coll:'green foliage', nuance:'阅读常用来替换 leaves'}
   ]},
@@ -89,8 +89,8 @@ export const SYNONYM_CLUSTERS = [
     {w:'restore', zh:'v. 修复，恢复', pos:'v.', role:'阅读高频', coll:'restore wetlands', nuance:'指把受损生态恢复到健康状态'}
   ]},
   {id:'c03-2', scene:3, tag:'阅读替换', title:'濒危与灭绝', anchor:'endanger', items:[
-    {w:'endanger', zh:'v. 危及，使濒危', pos:'v.', role:'核心词', coll:'endangered species', nuance:'真经核心词：en(使)+danger→使面临灭绝风险'},
-    {w:'jeopardise', zh:'v. 危害，损害', pos:'v.', role:'写作升级', coll:'jeopardise survival', nuance:'真经同页逻辑词：正式书面语替换 endanger / risk'},
+    {w:'endanger', zh:'v. 危及，使濒危', pos:'v.', role:'核心词', coll:'endangered species', nuance:'核心词：en(使)+danger→使面临灭绝风险'},
+    {w:'jeopardise', zh:'v. 危害，损害', pos:'v.', role:'写作升级', coll:'jeopardise survival', nuance:'相关表达：正式书面语替换 endanger / risk'},
     {w:'extinction', zh:'n. 灭绝，消亡', pos:'n.', role:'核心词', coll:'on the brink of extinction', nuance:'必背高分短语：濒临灭绝'},
     {w:'vulnerable', zh:'adj. 脆弱的，易受伤害的', pos:'adj.', role:'全科王牌', coll:'vulnerable wildlife', nuance:'雅思全科超高频词，环保/社会弱势群体通用'}
   ]},
@@ -98,7 +98,7 @@ export const SYNONYM_CLUSTERS = [
     {w:'habitat', zh:'n. 栖息地', pos:'n.', role:'核心词', coll:'natural habitat', nuance:'指动植物自然生长的特定生态环境'},
     {w:'ecosystem', zh:'n. 生态系统', pos:'n.', role:'核心词', coll:'fragile ecosystem', nuance:'包含生物群落与非生物环境的整体系统'},
     {w:'adapt', zh:'v. 适应；改编', pos:'v.', role:'核心词', coll:'adapt to climate change', nuance:'注意与 adopt（采用/收养）拼写辨析'},
-    {w:'evolve', zh:'v. 进化，逐步演变', pos:'v.', role:'真经词源', coll:'evolve over millennia', nuance:'词根 volv（滚动展开）→ 物种演化或观念发展'},
+    {w:'evolve', zh:'v. 进化，逐步演变', pos:'v.', role:'词源', coll:'evolve over millennia', nuance:'词根 volv（滚动展开）→ 物种演化或观念发展'},
     {w:'livestock', zh:'n. 家畜，牲畜', pos:'n.', role:'阅读替换', coll:'raise livestock', nuance:'阅读常用来概括替换 cattle / sheep'}
   ]},
 
@@ -106,7 +106,7 @@ export const SYNONYM_CLUSTERS = [
   {id:'c04-1', scene:4, tag:'逻辑词群', title:'星系与轨道', anchor:'orbit', items:[
     {w:'orbit', zh:'n. 轨道 v. 绕轨运行', pos:'n.', role:'核心词', coll:'in orbit around Earth', nuance:'太空类阅读核心词，可作名词和动词'},
     {w:'satellite', zh:'n. 卫星，人造卫星', pos:'n.', role:'核心词', coll:'launch a satellite', nuance:'通信与航天话题高频词'},
-    {w:'galaxy', zh:'n. 星系；银河系', pos:'n.', role:'真经词源', coll:'distant galaxy', nuance:'真经词源：源于希腊语“乳汁”(Milky Way)'},
+    {w:'galaxy', zh:'n. 星系；银河系', pos:'n.', role:'词源', coll:'distant galaxy', nuance:'词源：源于希腊语“乳汁”(Milky Way)'},
     {w:'revolve', zh:'v. 旋转，公转', pos:'v.', role:'阅读替换', coll:'revolve around the sun', nuance:'常接 around，也可指话题围绕某核心展开'},
     {w:'sphere', zh:'n. 球体；领域，圈层', pos:'n.', role:'一词多义', coll:'celestial sphere', nuance:'构成 atmosphere / biosphere，也指社会领域'}
   ]},
@@ -142,7 +142,7 @@ export const SYNONYM_CLUSTERS = [
   ]},
   {id:'c06-2', scene:6, tag:'写作升级', title:'革新与尖端', anchor:'innovate', items:[
     {w:'innovate', zh:'v. 创新，革新', pos:'v.', role:'核心词', coll:'technological innovation', nuance:'科技与商业写作必备词族'},
-    {w:'pioneer', zh:'n. 先驱 v. 开创', pos:'n.', role:'真经词群', coll:'pioneer a new method', nuance:'作动词极其地道，表示率先研发或开创'},
+    {w:'pioneer', zh:'n. 先驱 v. 开创', pos:'n.', role:'词群', coll:'pioneer a new method', nuance:'作动词极其地道，表示率先研发或开创'},
     {w:'breakthrough', zh:'n. 重大突破', pos:'n.', role:'写作升级', coll:'scientific breakthrough', nuance:'替换 big progress，表达关键技术跨越'},
     {w:'obsolete', zh:'adj. 淘汰的，过时的', pos:'adj.', role:'阅读替换', coll:'render machines obsolete', nuance:'替换 outdated，指因新技术出现而不再使用'}
   ]},
@@ -181,7 +181,7 @@ export const SYNONYM_CLUSTERS = [
 
   // Ch.10 物品材料
   {id:'c10-1', scene:10, tag:'逻辑词群', title:'材质与耐久', anchor:'durable', items:[
-    {w:'durable', zh:'adj. 耐用的，持久的', pos:'adj.', role:'核心词', coll:'durable material', nuance:'真经物品材料章核心词：抗磨损、寿命长'},
+    {w:'durable', zh:'adj. 耐用的，持久的', pos:'adj.', role:'核心词', coll:'durable material', nuance:'材料类词汇：抗磨损、寿命长'},
     {w:'fragile', zh:'adj. 易碎的，脆弱的', pos:'adj.', role:'阅读高频', coll:'fragile glass', nuance:'物理易碎或生态/关系脆弱均可使用'},
     {w:'coarse', zh:'adj. 粗糙的，粗粒的', pos:'adj.', role:'阅读替换', coll:'coarse cloth', nuance:'形容布料、沙石质地粗糙，反义 smooth / fine'},
     {w:'synthetic', zh:'adj. 人造合成的', pos:'adj.', role:'阅读高频', coll:'synthetic fibre', nuance:'工艺材料阅读常与 natural 天然材质对照'},
@@ -256,7 +256,7 @@ export const SYNONYM_CLUSTERS = [
 
   // Ch.18 沙场争锋
   {id:'c18-1', scene:18, tag:'逻辑词群', title:'冲突与突围', anchor:'conflict', items:[
-    {w:'conflict', zh:'n. 冲突，争端 v. 相抵触', pos:'n.', role:'真经核心', coll:'conflict of interest', nuance:'真经第 18 章首词：武装冲突或观点利益抵触'},
+    {w:'conflict', zh:'n. 冲突，争端 v. 相抵触', pos:'n.', role:'核心', coll:'conflict of interest', nuance:'词义辨析：武装冲突或观点利益抵触'},
     {w:'resistance', zh:'n. 抵抗；阻力；抗药性', pos:'n.', role:'一词多义', coll:'fierce resistance', nuance:'阅读高频多义词：既指军事抵御，也指细菌耐药性'},
     {w:'triumph', zh:'n. 巨大胜利，成就', pos:'n.', role:'阅读替换', coll:'historic triumph', nuance:'比 victory 更富史诗感与情感张力'},
     {w:'precaution', zh:'n. 预防措施，防备', pos:'n.', role:'核心词', coll:'take precautions', nuance:'危机发生前提前采取的防范举措'}
@@ -275,7 +275,7 @@ export const SYNONYM_CLUSTERS = [
     {w:'mitigate', zh:'v. 减轻，缓和（风险/冲击）', pos:'v.', role:'写作 7.5+', coll:'mitigate the impact', nuance:'接负面名词 impact / risk / harm 的高分动词'},
     {w:'alleviate', zh:'v. 缓解（痛楚/拥堵/贫困）', pos:'v.', role:'全科王牌', coll:'alleviate pressure', nuance:'剑桥阅读与大作文出现率极高的“缓解”'},
     {w:'implement', zh:'v. 贯彻实施，执行', pos:'v.', role:'写作王牌', coll:'implement policies', nuance:'替换 carry out / put into practice（政策/计划）'},
-    {w:'adopt', zh:'v. 采纳，采用；收养', pos:'v.', role:'真经核心', coll:'adopt an approach', nuance:'真经第 20 章重点辨析：adopt 采用 vs adapt 适应'},
+    {w:'adopt', zh:'v. 采纳，采用；收养', pos:'v.', role:'核心', coll:'adopt an approach', nuance:'用法辨析：adopt 采用 vs adapt 适应'},
     {w:'collaborate', zh:'v. 协作，合作研究', pos:'v.', role:'核心词', coll:'collaborate closely', nuance:'替换 work together，常接 with sb. on sth.'}
   ]},
   {id:'c20-2', scene:20, tag:'写作升级', title:'促成与激发（告别 cause）', anchor:'foster', items:[
@@ -302,7 +302,7 @@ export const SYNONYM_CLUSTERS = [
 
   // Ch.22 时间日期
   {id:'c22-1', scene:22, tag:'逻辑词群', title:'时序与当代', anchor:'contemporary', items:[
-    {w:'contemporary', zh:'adj. 当代的；同时代的', pos:'adj.', role:'真经核心', coll:'contemporary society', nuance:'真经第 22 章核心：既指现代的，也指历史同期的'},
+    {w:'contemporary', zh:'adj. 当代的；同时代的', pos:'adj.', role:'核心', coll:'contemporary society', nuance:'一词多义：既指现代的，也指历史同期的'},
     {w:'hitherto', zh:'adv. 迄今为止，直到此时', pos:'adv.', role:'阅读高阶', coll:'hitherto unknown', nuance:'剑桥学术阅读高频时间副词，等于 until now'},
     {w:'ultimately', zh:'adv. 最终，归根结底', pos:'adv.', role:'写作衔接', coll:'ultimately determine', nuance:'议论文结尾段升华核心原因的高分副词'},
     {w:'annually', zh:'adv. 每年，一年一度', pos:'adv.', role:'听力必考', coll:'held annually', nuance:'听力 S1/S2 必考同义替换：every year = annual'}
@@ -416,7 +416,7 @@ export const SYNONYM_CLUSTERS = [
 
 const sceneByNumber = new Map(ZHENJING_SCENES.map(s => [s.id, s]))
 
-// Topic -> 默认《雅思词汇真经》章节保底映射
+// Topic -> 默认章节保底映射
 const topicFallback = {
   '气候与地貌':1, '环境与生态':1,
   '自然与农业':2,
@@ -440,7 +440,7 @@ const topicFallback = {
   '时间与安排':22, '程度与频率':22, '变化与发展':22, '特点与比较':22, '形态与特征':22, '描述与说明':22, '性质与区别':22, '评价与观点':8, '特征与描述':11
 }
 
-// 关键词精细归类：让植物、太空、时尚、建筑、沙场等专项词精准落入真经对应章
+// 关键词精细归类：让植物、太空、时尚、建筑、沙场等专项词精准落入对应章
 const keywordRules = [
   [4, /\b(orbit|galaxy|planet|lunar|solar|cosmic|cosmos|astronomy|telescope|satellite|spacecraft|astronaut|gravity|eclipse|meteor|universe|celestial)\b/i, /星系|轨道|太空|宇宙|天文|卫星|行星|月球|重力|日食/],
   [2, /\b(botany|botanical|plant|seed|crop|shrub|blossom|flower|tree|forest|timber|leaf|leaves|stem|thorn|root|maize|wheat|grain|reed|weed|flora|vegetation|germinate|photosynthesis|pollen|harvest|cultivate|fertile|irrigation|irrigate|agricultural)\b/i, /植物|发芽|花朵|灌木|树木|森林|庄稼|作物|农田|种子|枝叶|光合|花粉|收割|灌溉|肥沃/],
@@ -583,7 +583,7 @@ export function richSynonymsFor(w, deck = words) {
   // 1. 保留词条自身 w.syn（确保原有的 synonym:j 索引 100% 兼容）
   ;(w.syn || []).forEach((t, j) => pushTerm(t, j, null, skillRole[w.skill]))
 
-  // 2. 补充真经精选逻辑词群中的同组高频替换词
+  // 2. 补充精选逻辑词群中的同组高频替换词
   for (const cluster of idx.clusterByWord.get(key) || []) {
     for (const item of cluster.items) {
       if (out.length >= 5) break
@@ -728,7 +728,7 @@ export function buildSynonymDrills(mode = 'reading', deck = words, sceneFilter =
       wordObj: card || {word: a.w, zh: a.zh, skill: 'Reading', syn: [b.w]}
     })
   }
-  // 补充真经同场景词库中的真题句子同义词题，保证题量充沛
+  // 补充同场景词库中的真题句子同义词题，保证题量充沛
   const extraWords = (sceneFilter ? idx.sceneGroups.get(sceneFilter) || [] : deck).filter(w => w.syn?.length && w.example).slice(0, 24)
   for (const [i, w] of extraWords.entries()) {
     const ans = w.syn[0]
@@ -791,7 +791,7 @@ export function renderSynonymHub(root, s, helpers) {
       return c.title.toLowerCase().includes(q) ||
         c.items.some(it => it.w.toLowerCase().includes(q) || it.zh.toLowerCase().includes(q) || it.coll.toLowerCase().includes(q))
     })
-    // 无论默认浏览、按真经场景筛选还是搜索，都将词库中的多维同义词链补充进来，保证词群充沛！
+    // 无论默认浏览、按场景筛选还是搜索，都将词库中的多维同义词链补充进来，保证词群充沛！
     const extra = []
     const pool = activeScene ? (idx.sceneGroups.get(activeScene) || []) : deck
     const hits = pool.filter(w => {
@@ -917,7 +917,7 @@ export function renderSynonymHub(root, s, helpers) {
       <div class="track"><div style="width:${(drill.i + (answered ? 1 : 0)) * 100 / drill.list.length}%"></div></div>
       <article class="box quiz zj-quiz-card">
         <div class="zj-q-tags">
-          <span class="zj-pill">${esc(q.scene?.code || '真经')} · ${esc(q.scene?.title || q.clusterTitle)}</span>
+          <span class="zj-pill">${esc(q.scene?.code || '场景')} · ${esc(q.scene?.title || q.clusterTitle)}</span>
           <span class="zj-pill soft">${esc(q.clusterTitle)}</span>
         </div>
         <h2>${esc(q.prompt)}</h2>
@@ -951,10 +951,10 @@ export function renderSynonymHub(root, s, helpers) {
     root.innerHTML = `<div class="zj-hub">
       <header class="zj-hero box">
         <div class="zj-hero-main">
-          <div class="zj-eyebrow">${icon('link', 15)} 刘洪波《雅思词汇真经》逻辑词群 × 剑桥同义替换</div>
+          <div class="zj-eyebrow">${icon('link', 15)} 按场景辨析近义词，练习同义替换</div>
           <h1>同义词训练馆</h1>
           <div class="zj-metrics">
-            <span data-tip="按《雅思词汇真经》22 大经典考场主题归类全词库"><b>22</b> 大真经场景</span>
+            <span data-tip="按22 大经典考场主题归类全词库"><b>22</b> 大场景</span>
             <span data-tip="精选高频逻辑词群 + 3,080 核心词双向同义网络"><b>${SYNONYM_CLUSTERS.length}+</b> 核心词群 · <b>3,080</b> 关联词</span>
             <span data-tip="包含至少 1 个已掌握单词的重点同义词群数">已点亮 <b>${masteredPairsCount()}</b> 组</span>
           </div>
@@ -982,7 +982,7 @@ export function renderSynonymHub(root, s, helpers) {
             <input type="search" id="zj-search" value="${esc(query)}" placeholder="搜单词 / 中文 / 搭配，碰一碰即看辨析…" aria-label="搜索同义词群">
           </div>
         </div>
-        <div class="zj-scenes" aria-label="雅思词汇真经 22 大场景">
+        <div class="zj-scenes" aria-label="雅思词汇 22 大场景">
           <button type="button" class="zj-scene-pill ${activeScene === 0 ? 'on' : ''}" data-zj="scene:0">全部 22 场景</button>
           ${scenes.map(sc => `<button type="button" class="zj-scene-pill ${activeScene === sc.id ? 'on' : ''}" data-zj="scene:${sc.id}" data-tip="${esc(sc.focus + ' · ' + sc.cue + '（共 ' + sc.count + ' 词）')}">
             <em>${sc.code}</em>${esc(sc.title)}<small>${sc.count}</small>
@@ -1000,7 +1000,7 @@ export function renderSynonymHub(root, s, helpers) {
           return `<article class="box zj-card">
             <div class="zj-card-head">
               <div class="zj-card-meta">
-                <span class="zj-pill" data-tip="${esc((sc?.focus || '') + ' · ' + (sc?.cue || ''))}">${esc(sc?.code || '真经')} ${esc(sc?.title || '')}</span>
+                <span class="zj-pill" data-tip="${esc((sc?.focus || '') + ' · ' + (sc?.cue || ''))}">${esc(sc?.code || '场景')} ${esc(sc?.title || '')}</span>
                 <span class="zj-pill role">${esc(c.tag)}</span>
               </div>
               ${c.auto ? '' : `<button type="button" class="tool zj-mini-play" data-zj="cluster-drill:${c.id}" data-tip="单独针对「${esc(c.title)}」词群测一轮" aria-label="练习${esc(c.title)}">${icon('target', 17)}</button>`}

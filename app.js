@@ -232,7 +232,7 @@ function home(){
   const deckPct=Math.min(100,Math.round(masteredTotal*100/Math.max(1,allDeck.length)))
 
   const allScenes=sceneSummary(allDeck)
-  // 精选展示当前场景及高频真经章节，填满首屏底部视觉节奏且支持一键开刷
+  // 精选展示当前场景及高频章节，填满首屏底部视觉节奏且支持一键开刷
   const orderedScenes=[...allScenes.slice(Math.max(0,scene.id-1)),...allScenes.slice(0,Math.max(0,scene.id-1))]
 
   return `<div class="c-home">
@@ -241,7 +241,7 @@ function home(){
         ${owl()}
         <div>
           <div class="c-hero-badges">
-            <button type="button" class="c-pill" data-do="scene-syn:${scene.id}" data-tip="${esc('刘洪波《雅思词汇真经》'+scene.code+' '+scene.title+' · '+scene.focus+'（'+scene.cue+'）')}">${icon('book',14)} 真经 ${scene.code} · ${esc(scene.title)}</button>
+            <button type="button" class="c-pill" data-do="scene-syn:${scene.id}" data-tip="${esc('雅思词汇 '+scene.code+' '+scene.title+' · '+scene.focus+'（'+scene.cue+'）')}">${icon('book',14)} 场景 ${scene.code} · ${esc(scene.title)}</button>
             <span class="c-pill muted-pill">${icon('flag',13)} 第 ${String(n+1).padStart(2,'0')} 关 · ${esc(a[0].skill)}</span>
           </div>
           <h1>${esc(a[0].topic)}</h1>
@@ -322,7 +322,7 @@ function home(){
     <div class="c-bento">
       <div class="c-bento-card">
         <div class="c-bento-head">
-          <div class="c-bento-title"><i class="tile violet">${icon('link',20)}</i><div><b>同义词训练馆</b><small>真经 22 场景 · ${SYNONYM_CLUSTERS.length}+ 词群</small></div></div>
+          <div class="c-bento-title"><i class="tile violet">${icon('link',20)}</i><div><b>同义词训练馆</b><small>22 场景 · ${SYNONYM_CLUSTERS.length}+ 词群</small></div></div>
           ${button('synonyms','进入'+icon('next',14),'textbtn')}
         </div>
         <div class="c-bento-visual grid2">
@@ -355,9 +355,9 @@ function home(){
       </div>
     </div>
 
-    <section class="box c-scene-shelf" aria-label="雅思词汇真经 22 大场景">
+    <section class="box c-scene-shelf" aria-label="雅思词汇 22 大场景">
       <div class="c-shelf-head">
-        <div class="c-shelf-title"><b>刘洪波《雅思词汇真经》22 大场景</b><small>碰一碰预览核心词 · 点击进入对应场景同义词与词卡</small></div>
+        <div class="c-shelf-title"><b>雅思词汇 · 22 大场景</b><small>碰一碰预览核心词 · 点击进入对应场景同义词与词卡</small></div>
         ${button('synonyms','全部 22 章'+icon('next',13),'textbtn')}
       </div>
       <div class="c-shelf-track">
@@ -382,7 +382,7 @@ function quick(act,i,t,num,color){
 function node(a,n,showNumber=false){
   const locked=!accessible(n)
   const sc=sceneForWord(a[0],words)
-  const tip=`第 ${n+1} 关 · 真经 ${sc.code} ${sc.title} · 含 ${a.slice(0,5).map(w=>w.word).join(', ')} 等 ${a.length} 词`
+  const tip=`第 ${n+1} 关 · 场景 ${sc.code} ${sc.title} · 含 ${a.slice(0,5).map(w=>w.word).join(', ')} 等 ${a.length} 词`
   return `<button class="node ${locked?'muted':n===level()?'here':''}" data-do="unit:${n}" data-tip="${esc(tip)}">${island(n,locked,!locked&&complete(a))}<b>${esc(a[0].topic)}</b><small>${locked||showNumber?'第 '+(n+1)+' 关':complete(a)?'已通关':a.filter(passed).length+' / '+a.length+' 词'}</small></button>`
 }
 function pageTitle(en,title,desc=''){
@@ -419,12 +419,12 @@ function mistakes(){
 function library(){
   const books=s.books
   const scenes=sceneSummary(deck())
-  return pageTitle('MY LIBRARY','词库与备份','碰一碰任意词条可速览同义词与真经场景；换设备前建议导出备份。')+
+  return pageTitle('MY LIBRARY','词库与备份','碰一碰任意词条可速览同义词与场景；换设备前建议导出备份。')+
   `<div class="lib"><section class="box"><div class="row"><h2>词库 · ${deck().length} 词</h2>${button('upload','导入词书')}</div>
     <input type="file" id="upload" accept=".csv,.txt,.json" hidden>
     <p class="hint">支持 CSV / TXT / JSON · ${button('format','格式示例','textbtn')}</p>
     ${quick('classic','book','雅思核心词汇（120 关）',words.length+' 词','mint')}
-    ${quick('synonyms','link','真经 22 大场景 · 同义词群',scenes.length+' 章','sky')}
+    ${quick('synonyms','link','22 大场景 · 同义词群',scenes.length+' 章','sky')}
     ${quick('saved','spark','收藏的关联同义词',s.bookmarks.length+' 词','violet')}
     ${quick('errors','note','我的错题本',errors().length+' 词','peach')}
     <input type="search" id="searchWord" placeholder="搜单词、中文或同义词（碰一碰结果即看详情）" aria-label="查词" maxlength="75"><div id="matches"></div>
@@ -945,7 +945,7 @@ function card(){
    ${session.slot==='short'?`<div class="shortRow">${icon('timer',17)}<b id="short-clock">${clockText(session.ms)}</b><small>剩余</small>${button('home','暂停保存','textbtn')}</div>`:''}
    <article class="box flash${flip?' turned':''}">
    <div class="flash-top-tags">
-     <span class="c-pill" data-tip="${esc('刘洪波《雅思词汇真经》'+sc.code+' '+sc.title+' · '+sc.focus+(scenePeers?' · 同场景词：'+scenePeers:''))}">真经 ${sc.code} · ${esc(sc.title)}</span>
+     <span class="c-pill" data-tip="${esc('雅思词汇 '+sc.code+' '+sc.title+' · '+sc.focus+(scenePeers?' · 同场景词：'+scenePeers:''))}">场景 ${sc.code} · ${esc(sc.title)}</span>
      <span class="c-pill muted-pill">${esc(w.skill||'词汇')} · ${esc(w.topic||title)}</span>
    </div>
    <h1 lang="en">${esc(w.word)}</h1>
@@ -954,7 +954,7 @@ function card(){
    ${flip?`<h2>${esc(w.zh)}</h2>
    ${synonyms(w)}
    <div class="flash-zj-bar">
-     ${w.coll?`<div class="zj-coll-box" data-tip="${esc('真经地道搭配 · '+(w.collZh||'语境高频组合'))}"><div><em>搭</em><b lang="en">${esc(w.coll)}</b>${w.collZh?' <small>'+esc(w.collZh)+'</small>':''}</div>${activeColl?button('recall','拼写自测','textbtn'):''}</div>`:''}
+     ${w.coll?`<div class="zj-coll-box" data-tip="${esc('地道搭配 · '+(w.collZh||'语境高频组合'))}"><div><em>搭</em><b lang="en">${esc(w.coll)}</b>${w.collZh?' <small>'+esc(w.collZh)+'</small>':''}</div>${activeColl?button('recall','拼写自测','textbtn'):''}</div>`:''}
      ${tip?`<button type="button" class="zj-note-chip" data-do="note-pop" data-tip="${esc(tip)}"><em>记</em>词源与助记</button>`:''}
    </div>
    ${w.example?`<div class="context">${button('sentence',icon('sound',16)+' 跟读','textbtn')}<span lang="en">${esc(w.example)}</span><p>${esc(w.cn)}</p></div>`:''}`:

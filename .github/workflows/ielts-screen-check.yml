@@ -1,0 +1,41 @@
+name: Capture IELTS screens
+on:
+  push:
+    branches: [docs/ielts-screen-check-1228]
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node offline.mjs
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/qa" playwright-core@1.51.1
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          node <<'NODE'
+          const {chromium}=require('playwright-core');
+          (async()=>{
+            const b=await chromium.launch({channel:'chrome'});
+            const p=await b.newPage({viewport:{width:1536,height:880},deviceScaleFactor:1.5,reducedMotion:'reduce'});
+            await p.goto(require('url').pathToFileURL(process.cwd()+'/preview.html').href);
+            await p.waitForSelector('.hero');
+            for(const name of ['home','synonyms','map','library']){
+              if(name!=='home')await p.click('nav [data-do="'+name+'"]');
+              await p.waitForTimeout(600);
+              await p.screenshot({path:'docs/screens/'+name+'.png'});
+            }
+            await b.close()
+          })().catch(e=>{console.error(e);process.exit(1)})
+          NODE
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f docs/screens/*.png preview.html
+          git commit -m 'Capture four screens and refresh offline build'
+          git push origin HEAD:refs/heads/docs/ielts-screen-check-1228
+      - run: npm test
