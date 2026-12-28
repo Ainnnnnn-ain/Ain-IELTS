@@ -25,7 +25,7 @@ node offline.mjs
 下列路径均相对仓库根目录。浏览器按相对路径加载模块，调整目录时需要同步检查 [构建清单](../build.mjs)、[离线打包](../offline.mjs)、[缓存清单](../sw.js) 和 [浏览器测试](../tests/browser.py)。
 
 - `app.js` / `style.css` / `focus.css`：C 端主界面、词卡学习流与全局悬浮预览交互
-- `zhenjing.js` / `zhenjing.css`：《雅思词汇真经》22 大场景映射、同义替换词群图谱与独立「同义词训练」模块
+- `zhenjing.js` / `zhenjing.css`：22 大场景映射、同义替换词群图谱与独立「同义词训练」模块
 - `study.js` / `continuity.js` / `calendar.js` / `plan.js`：SM-2 间隔重复算法、逾期积压分摊、备考计划与无损备份恢复
 - `stages.js` / `stageQuestions.js` / `journey.js`：4 阶 20 章 100 关闯关系统
 - `coach.js` / `rag.js` / `wordLab.js` / `speakingFeedback.js`：离线语料检索与口语 / 写作 AI 陪练
