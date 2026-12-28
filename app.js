@@ -1,16 +1,17 @@
+import {ZHENJING_SCENES,SYNONYM_CLUSTERS,sceneForWord,sceneSummary,richSynonymsFor,wordPreviewData,renderSynonymHub} from './zhenjing.js'
 import {wordEvidence,syncWeakness,weakWords} from './rag.js'
 import {journey} from './journey.js'
 import {reflowHint,calendarPage,protect,rebalance} from './calendar.js'
 import {bootReminder,openReminder} from './reminders.js'
 import {allocations,heldBack,saveRun,studyKey,undoKey,previewChanges,replaceProgress,currentWriting,importWriting} from './continuity.js'
 import {openInsights} from './insights.js'
-import {planCard,editPlan,dailyTarget} from './plan.js'
+import {editPlan,dailyTarget,normalizePlan} from './plan.js'
 import {words} from './words.js'
 import {initial,day,streak,id,learn,plan,reviewQueue,requeue,updateGoal,safeWord,optionsFor,parseBook,restore} from './study.js'
 import {icon,flame,island,owl} from './art.js'
 import {settings,coachProvider,renderCoach} from './coach.js'
 import {speak,stopSound} from './audio.js'
-const $=sel=>document.querySelector(sel), main=$('#main'), top=$('#top'), pop=$('#popup')
+const $=sel=>document.querySelector(sel), main=$('#main'), top=$('#top'), pop=$('#popup'), hoverEl=$('#hoverCard')
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
 const button=(act,label,cls='btn')=>`<button class="${cls}" data-do="${act}">${label}</button>`
 const tool=(act,name,label)=>`<button class="tool" data-do="${act}" title="${label}" aria-label="${label}">${icon(name)}</button>`
@@ -90,7 +91,7 @@ function submitOnce(fn){
 }
 window.addEventListener('storage',e=>{
   if(e.key!==key&&e.key!==null)return
-  if(!dirty&&['home','map','library','errors','games'].includes(view)&&!document.querySelector('dialog[open]'))fresh()
+  if(!dirty&&['home','synonyms','map','library','errors','games'].includes(view)&&!document.querySelector('dialog[open]'))fresh()
 })
 window.addEventListener('beforeunload',e=>{if(dirty||session?.busy||game?.busy){e.preventDefault();e.returnValue=''}})
 
@@ -142,17 +143,17 @@ const accessible=n=>n<=Math.max(s.unlocked,current())
 const today=()=>s.daily[day()]||{list:[],done:false}
 const left=()=>Math.max(0,s.goal-today().list.length)
 const modes=['speaking','writing','generate']
-const navs=[['home','home','今日学习'],['map','map','闯关地图'],['games','game','练习场'],['speaking','spark','AI 陪练'],['library','book','我的词库']]
-const modesCN=['口语陪练','作文批改','智能出题']
+const navs=[['home','home','背单词'],['synonyms','link','同义词'],['map','map','闯关'],['speaking','spark','AI 陪练'],['library','book','词库']]
+const modesCN=['口语陪练','作文批改','错词串题']
 const games=[['listen','hear','听音辨义','听发音，选释义'],['pair','swap','英中速配','匹配单词与释义'],['syn','link','同义连线','识别阅读替换词'],['spell','edit','语境拼写','补全句中单词']]
 function header(){
   document.documentElement.dataset.theme=s.theme
-  const active=['classic','challenge'].includes(view)?'map':modes.includes(view)?'speaking':view==='game'?'games':view==='study'?'map':view
+  const active=['classic','challenge','games','game'].includes(view)?'map':view==='study'?'home':view==='errors'?'library':modes.includes(view)?'speaking':view
   const title=navs.find(n=>n[0]===active)?.[2]||'单词训练'
   document.title=title+' · Ain IELTS'
   top.innerHTML=`<div class="wrap bar">${button('home',owl(true)+'Ain <em>IELTS</em>','brand')}
   <nav aria-label="主导航">${navs.map(([v,i,t])=>button(v,icon(i,18)+t,'navbtn '+(active===v?'sel':''))).join('')}</nav>
-  <div class="tools">${button('api',icon('key',17)+esc(coachProvider()||'接入 AI'),'api')}${tool('theme',s.theme==='dark'?'sun':'moon','切换主题')}</div></div>`
+  <div class="tools">${button('api',icon('key',17)+esc(coachProvider()||'AI 设置'),'api')}${tool('theme',s.theme==='dark'?'sun':'moon','切换深浅色')}</div></div>`
 }
 const ctx=()=>({toast,stopSound,deck,openSpeaking:seed=>go('speaking',{seed}),study:()=>s,speak:(...args)=>speak(...args).catch(()=>toast('此设备缺少英文语音，请安装系统英语语音包')),navigate:go,mistakes:s.wrongDays[day()]?.slice()||[]})
 window.addEventListener('coachchange',header)
@@ -162,13 +163,23 @@ function openLab(instant){
 }
 function go(next='home',options={}){
   if(personalUrl){URL.revokeObjectURL(personalUrl);personalUrl=null}
+  hideHover(true)
   if(next!=='home'&&view==='home')trail()
   if(next==='home'&&window.history.state?.training)window.history.replaceState(null,'')
   pauseClock()
   dispose?.();dispose=null;stopSound();pop.close();pop.replaceChildren()
   if(next==='classic'&&view!=='classic')mapPage=Math.floor(current()/10)
   view=next;session=game=null;header();window.scrollTo(0,0)
-  if(next==='map'||next==='challenge'){
+  if(next==='synonyms'){
+    dispose=renderSynonymHub(main,s,{
+      deck,toast,
+      speak:term=>ctx().speak(term,s.accent),
+      record:(w,r,m)=>{record(w,r,m);persist()},
+      startWords:(arr,title)=>start(arr,title),
+      playMatch:()=>play('syn'),
+      initialScene:options.scene||0
+    })
+  }else if(next==='map'||next==='challenge'){
     dispose=journey(main,s,{go,persist,fresh,record,toast,evidence,references,open:next==='challenge'})
   }else if(modes.includes(view)){
     main.innerHTML=`<div class="tabs">${modes.map((m,i)=>button(m,modesCN[i],'navbtn '+(view===m?'sel':''))).join('')}</div><div id="coach"></div>`
@@ -182,61 +193,152 @@ function trail(){
 }
 function home(){
   displayDay=day()
+  const allDeck=deck()
   const n=current(),a=units[n],count=today().list.length
   const monday=(new Date().getDay()+6)%7
-  const newCount=dailyTarget(s,deck(),day())
-  const err=errors().length
-  const reviews=due().length
+  const newCount=dailyTarget(s,allDeck,day())
+  const errList=errors(),err=errList.length
+  const dueList=due(),reviews=dueList.length
   const delayed=Object.values(s.retests).filter(t=>t<=Date.now()).length
   const titles={main:'经典词卡',cards:'词卡',practice:'练习',short:'10 分钟'}
   const slot=s.lastRun,r=s.runs[slot]
   const hint=r?titles[slot]+' · '+(r.i+1)+' / '+r.ids.length+(slot==='practice'?' 题':' · '+r.ids[r.i]):''
-  const overdue=reviewQueue(s.cards,deck()).some(w=>s.cards[id(w)].due<day())
-  const other=Object.keys(s.runs).filter(k=>k!==slot&&k!=='short')
-  const regular=r?button('start','按今日计划学'+icon('next',13),'textbtn'):''
-  return `<div class="homeFlow"><div class="dashboard dailyLead"><div class="leftcol">
-    <section class="hero">${owl()}<div class="heroBody">
-    <div class="tag">${icon('flag',15)} 第 ${String(n+1).padStart(2,'0')} 关 <span>·</span> ${esc(a[0].skill)}</div>
-    <h1>${esc(a[0].topic)}</h1>
-    <div class="numbers">复习 <b>${reviews}</b><i></i> 新词 <b>${newCount}</b><i></i> 错词 <b>${err}</b></div>
-    <div class="studyPaths">${r?button('resume','继续上次'+icon('right',19),'btn cta'):button('start',(level()<0&&!reviews?'巩固词汇':'开始背词')+icon('right',19),'btn cta')}
-      ${button('short',icon('timer',17)+(s.runs.short?'继续 10 分钟':'今天只学 10 分钟'),'shortcut')}</div>
-    ${r?`<div class="lastPlace" title="${esc(hint)}">${esc(hint)}</div>`:''}
-    </div></section>
-    ${r||overdue||s.spread||delayed?`<div class="routeLinks">${regular}
-      ${other.map(k=>button('resume:'+k,'续学'+titles[k],'textbtn')).join('')}
-      ${overdue||s.spread?button('spread',s.spread?'调整分摊 · 暂缓 '+heldBack(s,day()).size+' 词':'分摊积压','textbtn'):''}
-      ${delayed?button('repeated','到期回测 '+delayed+' 词','textbtn'):''}</div>`:''}
+  const overdue=reviewQueue(s.cards,allDeck).some(w=>s.cards[id(w)].due<day())
+  const scene=sceneForWord(a[0],allDeck)
+  const sampleSyns=richSynonymsFor(a[0],allDeck).slice(0,3)
+  const masteredTotal=allDeck.filter(passed).length
+  const pct=Math.min(100,Math.round(count*100/Math.max(1,s.goal)))
+  const circ=213.6
+  const offset=(circ*(1-pct/100)).toFixed(1)
+  let activePlan=null
+  try{activePlan=normalizePlan(s.plan)}catch{}
+  const daysLeft=activePlan?Math.round((Date.parse(activePlan.examDate+'T00:00:00Z')-Date.parse(day()+'T00:00:00Z'))/86400000):null
+  const dueTip=reviews?'待复习：'+dueList.slice(0,6).map(w=>w.word).join(' · ')+(reviews>6?' 等 '+reviews+' 词':''):'今日暂无到期复习词'
+  const newTip=newCount?'今日新词选自「'+a[0].topic+'」：'+a.filter(w=>!s.cards[id(w)]).slice(0,6).map(w=>w.word).join(' · '):'今日新词配额已完成'
+  const errTip=err?'错题本高频词：'+errList.slice(0,6).map(w=>w.word).join(' · '):'暂无未掌握错词'
+  const deckPct=Math.min(100,Math.round(masteredTotal*100/Math.max(1,allDeck.length)))
+
+  return `<div class="c-home">
+    <div class="c-lead">
+      <section class="c-hero">
+        ${owl()}
+        <div>
+          <div class="c-hero-badges">
+            <button type="button" class="c-pill" data-do="scene-syn:${scene.id}" data-tip="${esc('刘洪波《雅思词汇真经》'+scene.code+' '+scene.title+' · '+scene.focus+'（'+scene.cue+'）')}">${icon('book',14)} 真经 ${scene.code} · ${esc(scene.title)}</button>
+            <span class="c-pill muted-pill">${icon('flag',13)} 第 ${String(n+1).padStart(2,'0')} 关 · ${esc(a[0].skill)}</span>
+          </div>
+          <h1>${esc(a[0].topic)}</h1>
+          <div class="c-queue-pills">
+            <button type="button" class="c-qpill" data-do="${reviews?'review':'start'}" data-tip="${esc(dueTip)}"><i></i>待复习 <b>${reviews}</b></button>
+            <button type="button" class="c-qpill new-dot" data-do="start" data-tip="${esc(newTip)}"><i></i>新词 <b>${newCount}</b></button>
+            <button type="button" class="c-qpill ${err?'warn':''}" data-do="errors" data-tip="${esc(errTip)}"><i></i>错词 <b>${err}</b></button>
+          </div>
+        </div>
+        <div>
+          <div class="c-cta-row">
+            ${r?button('resume','继续背词'+icon('right',19),'btn cta'):button('start',(level()<0&&!reviews?'巩固词卡':'开始背词')+icon('right',19),'btn cta')}
+            ${button('short',icon('timer',16)+(s.runs.short?'续刷 10 分钟':'10 分钟速刷'),'shortcut')}
+            ${r?button('start','按今日计划','textbtn'):''}
+            ${overdue||s.spread?button('spread',s.spread?'分摊中（缓 '+heldBack(s,day()).size+'）':'分摊积压','textbtn'):''}
+            ${delayed?button('repeated','回测 '+delayed,'textbtn'):''}
+          </div>
+          ${r?`<div class="lastPlace" title="${esc(hint)}">上次进度：${esc(hint)}</div>`:''}
+        </div>
+      </section>
+
+      <aside class="box c-ring-card">
+        <div class="c-ring-top">
+          <b>今日打卡</b>
+          <div>
+            <button type="button" class="tool" data-do="weekly" data-tip="查看近 7 日四科掌握度与错词分析周报" aria-label="学习周报">${icon('note',18)}</button>
+            <button type="button" class="tool" data-do="profile" data-tip="年度打卡热力图、保护卡与每日提醒" aria-label="打卡日历">${icon('timer',18)}</button>
+            <button type="button" class="tool" data-do="goal" data-tip="调整每日背词目标（当前 ${s.goal} 词/天）" aria-label="修改每日目标">${icon('edit',18)}</button>
+          </div>
+        </div>
+        <div class="c-ring-body">
+          <svg class="c-ring-svg" viewBox="0 0 80 80" aria-hidden="true">
+            <circle class="c-ring-track" cx="40" cy="40" r="34" fill="none" stroke-width="7"/>
+            <circle class="c-ring-bar" cx="40" cy="40" r="34" fill="none" stroke-width="7" stroke-linecap="round"
+              stroke-dasharray="${circ}" stroke-dashoffset="${offset}" transform="rotate(-90 40 40)"/>
+          </svg>
+          <div class="c-ring-num">
+            <div><strong>${count}</strong> <span>/ ${s.goal}</span></div>
+            <div class="c-streak-pill" data-tip="连续打卡 ${streak(s)} 天 · 累计获得 ${s.xp} XP">${flame} 连续 ${streak(s)} 天</div>
+          </div>
+        </div>
+        <div class="c-week-dots">
+          ${Array.from('一二三四五六日',(t,i)=>{
+            const d=day(i-monday),rec=s.daily[d],learned=rec?.list?.length||0
+            return `<button type="button" class="c-wdot ${i===monday?'now':''} ${rec?.done?'hit':''}" data-do="profile"
+              data-tip="${esc(d+'（周'+t+'）· '+(rec?.done?'已打卡':'未打卡')+' · 掌握 '+learned+' 词')}">
+              <span>${t}</span><i>${rec?.done?icon('check',13):new Date(d+'T12:00:00').getDate()}</i>
+            </button>`
+          }).join('')}
+        </div>
+      </aside>
     </div>
-    <aside>    <section class="box target"><div class="row"><h2>今日目标</h2>${tool('goal','edit','修改每日目标')}</div>
-    <div class="daily"><strong>${count}</strong> / ${s.goal} 词 <span class="reward">+20 XP</span></div>
-    ${progress(count,s.goal)}<p class="hint">${today().done?(left()?'今日已打卡 · 新目标还差 '+left()+' 词':'今日已打卡，明天继续！'):'再掌握 '+left()+' 个词，完成今天的打卡'}</p>
-    <div class="streak${today().done?' celebrate':''}">${flame}<div><b>连续打卡 <strong>${streak(s)}</strong> 天</b><small>累计 ${s.xp} XP</small></div></div>
-    <div class="week">${Array.from('一二三四五六日',(t,i)=>`<div class="${i===monday?'now':''}">${t}<i class="${s.daily[day(i-monday)]?.done?'hit':''}">${s.daily[day(i-monday)]?.done?icon('check',14):new Date(day(i-monday)+'T12:00:00').getDate()}</i></div>`).join('')}</div>
-    <div class="seeWeek">${button('weekly','查看学习周报','textbtn')}${button('profile','个人中心与提醒'+icon('next',13),'textbtn')}</div></section>
-</aside></div>
-    ${planCard(s,deck(),day(),reviews)}
-    ${reflowHint(s,deck(),day())}
-    <div class="dashboard"><div class="leftcol">
-    <section class="box route"><div class="j-invite"><div><small>STUDY PATH · 四阶挑战</small><h2>${s.trail.run?'第 '+s.trail.run.chapter+' 章 · '+(s.trail.run.i+1)+' / '+s.trail.run.ids.length+' 题':'20 章 · 100 关'}</h2></div>${button(s.trail.run?'challenge':'map',(s.trail.run?'继续挑战':'进入闯关地图')+icon('right',16),'btn light')}</div><div class="row"><h2>经典词卡</h2>${button('classic','全部 '+units.length+' 关'+icon('next',14),'textbtn')}</div>
-    <div class="islands">${units.slice(Math.min(n,units.length-4),Math.min(n,units.length-4)+4).map((u,i)=>node(u,i+Math.min(n,units.length-4))).join('')}</div></section>
-    ${gameList()}</div>
-    <aside>
-    <section class="box quick"><h2>巩固复习</h2>
-    ${quick('review','repeat','到期复习',due().length+' 词','violet')}
-    ${quick('errors','note','错题本',err+' 词','peach')}
-    ${quick('targeted','target','今日靶向补弱小测','','mint')}
-    ${quick('daily-errors','edit','今日错词练习',(s.wrongDays[day()]?.length||0)+' 词','mint')}</section>
-    <section class="box quick"><div class="row"><h2>AI 陪练</h2><small>${esc(coachProvider()||'本地体验')}</small></div>
-    ${modes.map((m,i)=>quick(m,['mic','edit','spark'][i],modesCN[i], '', ['mint','sky','violet'][i])).join('')}</section>
-    </aside></div></div>`
+
+    <div class="c-plan-strip" data-tip="${esc('总词库 '+allDeck.length+' 词 · 已掌握 '+masteredTotal+' 词 · 待复习 '+reviews+' 词 · 剩余未学 '+(allDeck.length-Object.keys(s.cards).length)+' 词')}">
+      <div class="c-plan-left">
+        <button type="button" class="c-plan-badge" data-do="plan">
+          ${icon('target',17)}
+          ${activePlan?`目标 <strong>${activePlan.score.toFixed(1)}</strong> · ${daysLeft>0?'距考 '+daysLeft+' 天':daysLeft===0?'今天考试':'考期已过'} · ${esc(activePlan.stage)}`:'设置目标分与考试日期'}
+          ${icon('edit',14)}
+        </button>
+        <div class="c-plan-mini-bar" aria-hidden="true"><i style="width:${deckPct}%"></i></div>
+      </div>
+      <div class="c-plan-right">
+        <span>已掌握 <b>${masteredTotal}</b> / ${allDeck.length}</span>
+        ${button('classic','120 关词卡'+icon('next',13),'textbtn')}
+      </div>
+    </div>
+
+    ${reflowHint(s,allDeck,day())}
+
+    <div class="c-bento">
+      <div class="c-bento-card">
+        <div class="c-bento-head">
+          <div class="c-bento-title"><i class="tile violet">${icon('link',20)}</i><div><b>同义词训练馆</b><small>真经 22 场景 · ${SYNONYM_CLUSTERS.length}+ 词群</small></div></div>
+          ${button('synonyms','进入'+icon('next',14),'textbtn')}
+        </div>
+        <div class="c-bento-visual">
+          <span class="c-mini-chip accent" data-preview-word="${esc(a[0].word)}">${esc(a[0].word)}</span>
+          ${sampleSyns.map(sy=>`<span class="c-mini-chip" data-preview-word="${esc(sy.term)}" data-preview-zh="${esc(sy.zh)}" data-preview-coll="${esc(sy.coll)}" data-preview-role="${esc(sy.role)}" data-preview-nuance="${esc(sy.nuance)}">↔ ${esc(sy.term)}</span>`).join('')}
+        </div>
+      </div>
+
+      <div class="c-bento-card">
+        <div class="c-bento-head">
+          <div class="c-bento-title"><i class="tile sky">${icon('map',20)}</i><div><b>四阶闯关与快练</b><small>${s.trail.run?'第 '+s.trail.run.chapter+' 章进行中':'20 章 100 关 · 4 种题型'}</small></div></div>
+          ${button(s.trail.run?'challenge':'map',(s.trail.run?'继续':'闯关')+icon('next',14),'textbtn')}
+        </div>
+        <div class="c-bento-visual">
+          ${games.map(([g,,t,d])=>`<button type="button" class="c-mini-chip" data-do="play:${g}" data-tip="${esc(t+'：'+d)}">${t}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="c-bento-card">
+        <div class="c-bento-head">
+          <div class="c-bento-title"><i class="tile mint">${icon('mic',20)}</i><div><b>AI 听说读写</b><small>${esc(coachProvider()||'离线智能陪练可用')}</small></div></div>
+          ${button('speaking','开练'+icon('next',14),'textbtn')}
+        </div>
+        <div class="c-bento-visual">
+          <button type="button" class="c-mini-chip" data-do="speaking" data-tip="Part 1/2/3 真人语音跟练与四维提分替换">口语模考</button>
+          <button type="button" class="c-mini-chip" data-do="writing" data-tip="Task 1/2 官方四维评分与逐句平替升级">作文批改</button>
+          <button type="button" class="c-mini-chip" data-do="generate" data-tip="用今日错词自动串成雅思短阅读或口语题">错词串题</button>
+        </div>
+      </div>
+    </div>
+  </div>`
 }
 function quick(act,i,t,num,color){
   return button(act,`<i class="tile ${color}">${icon(i,19)}</i>${t}<small>${num}</small>${icon('next',15)}`,'quickbtn')
 }
 function node(a,n,showNumber=false){
   const locked=!accessible(n)
-  return button('unit:'+n,`${island(n,locked,!locked&&complete(a))}<b>${esc(a[0].topic)}</b><small>${locked||showNumber?'第 '+(n+1)+' 关':complete(a)?'已通关':a.filter(passed).length+' / '+a.length+' 词'}</small>`,'node '+(locked?'muted':n===level()?'here':''))
+  const sc=sceneForWord(a[0],words)
+  const tip=`第 ${n+1} 关 · 真经 ${sc.code} ${sc.title} · 含 ${a.slice(0,5).map(w=>w.word).join(', ')} 等 ${a.length} 词`
+  return `<button class="node ${locked?'muted':n===level()?'here':''}" data-do="unit:${n}" data-tip="${esc(tip)}">${island(n,locked,!locked&&complete(a))}<b>${esc(a[0].topic)}</b><small>${locked||showNumber?'第 '+(n+1)+' 关':complete(a)?'已通关':a.filter(passed).length+' / '+a.length+' 词'}</small></button>`
 }
 function pageTitle(en,title,desc=''){
   return `<div class="title"><small>${en}</small><h1>${title}</h1>${desc?'<p>'+desc+'</p>':''}</div>`
@@ -265,19 +367,22 @@ function popup(title,body){
 }
 function mistakes(){
   const bad=errors()
-  return pageTitle('TRY AGAIN','错题本','答错的词会自动加入下一轮练习，掌握后移出。')+`<div class="box"><div class="actions mistakeLinks">${button('daily-errors','今日错词练习')}${s.wrongDays[day()]?.length?button('lab:reading','错词短阅读','btn light')+button('lab:speaking','错词口语串题','btn light'):''}${button('repeated','反复错词与回测','btn light')}${button('weekly','查看学习周报','textbtn')}</div>${bad.length?button('retry','复习 '+bad.length+' 个错词 '+icon('right')):'暂时没有错题，去练习场试一试吧。'}${bad.map(w=>`<div class="wordrow"><b>${esc(w.word)}</b> ${esc(w.zh)}<small>错 ${s.errors[id(w)]} 次</small></div>`).join('')}</div>`
+  return pageTitle('TRY AGAIN','错题本','鼠标碰一碰单词即可速览同义替换与搭配，掌握后自动移出。')+`<div class="box"><div class="actions mistakeLinks">${button('daily-errors','今日错词练习')}${s.wrongDays[day()]?.length?button('lab:reading','错词短阅读','btn light')+button('lab:speaking','错词口语串题','btn light'):''}${button('repeated','反复错词与回测','btn light')}${button('weekly','学习周报','textbtn')}</div>${bad.length?button('retry','复习 '+bad.length+' 个错词 '+icon('right')):'暂时没有错题，去背词或同义词馆试一试吧。'}${bad.map(w=>`<div class="wordrow" data-preview-word="${esc(w.word)}"><b lang="en">${esc(w.word)}</b> <span>${esc(w.zh)}</span><small>错 ${s.errors[id(w)]} 次</small></div>`).join('')}</div>`
 }
 
 
 function library(){
   const books=s.books
-  return pageTitle('MY LIBRARY','我的词库','离线文件和网站的进度不会自动互通。换设备、移动文件或清理浏览器前，请导出备份。')+
-  `<div class="lib"><section class="box"><div class="row"><h2>词书 · ${deck().length} 词</h2>${button('upload','导入词书')}</div>
+  const scenes=sceneSummary(deck())
+  return pageTitle('MY LIBRARY','词库与备份','碰一碰任意词条可速览同义词与真经场景；换设备前建议导出备份。')+
+  `<div class="lib"><section class="box"><div class="row"><h2>词库 · ${deck().length} 词</h2>${button('upload','导入词书')}</div>
     <input type="file" id="upload" accept=".csv,.txt,.json" hidden>
-    <p class="hint">CSV、TXT 或 JSON · ${button('format','查看格式','textbtn')}</p>
-    ${quick('map','book','雅思核心词汇',words.length+' 词','mint')}
-    ${quick('saved','link','关联词复习',s.bookmarks.length+' 词','violet')}
-    <input type="search" id="searchWord" placeholder="查单词、释义或同义替换" aria-label="查词" maxlength="75"><div id="matches"></div>
+    <p class="hint">支持 CSV / TXT / JSON · ${button('format','格式示例','textbtn')}</p>
+    ${quick('classic','book','雅思核心词汇（120 关）',words.length+' 词','mint')}
+    ${quick('synonyms','link','真经 22 大场景 · 同义词群',scenes.length+' 章','sky')}
+    ${quick('saved','spark','收藏的关联同义词',s.bookmarks.length+' 词','violet')}
+    ${quick('errors','note','我的错题本',errors().length+' 词','peach')}
+    <input type="search" id="searchWord" placeholder="搜单词、中文或同义词（碰一碰结果即看详情）" aria-label="查词" maxlength="75"><div id="matches"></div>
     ${books.map((b,i)=>quick('book:'+i,'book',esc(b.name),b.words.length+' 词','sky')).join('')}
     <h3>本地真题与材料</h3>
     <p class="hint">从本机选取自己的 PDF、图片、音频或文本。材料不上传、不随备份导出。TXT 会在本页匹配词卡，刷新后清空。</p>
@@ -589,9 +694,40 @@ async function contextFor(w){
 }
 
 function synonyms(w){
-  if(!w.syn?.length)return ''
-  const skill={Reading:'阅读替换',Writing:'写作升级',Speaking:'口语表达',Listening:'听力辨义'}[w.skill]||'语境替换'
-  return `<div><small>同义词关联 · ${esc(w.pos||w.zh.split(' ')[0])} · ${skill}</small><div class="syns">${w.syn.map((t,j)=>button('synonym:'+j,esc(t)+icon('next',13),'synlink')).join('')}</div></div>`
+  const list=richSynonymsFor(w,deck())
+  if(!list.length)return ''
+  return `<div class="flash-syn-zone">
+    <div class="flash-syn-head"><small>${icon('link',14)} 同义替换词群</small><span>碰一碰速览词义与辨析</span></div>
+    <div class="flash-syn-list">${list.map(item=>{
+      const act=item.synIndex>=0?'synonym:'+item.synIndex:'synterm:'+encodeURIComponent(item.term)
+      return `<button type="button" class="syn-pill" data-do="${act}"
+        data-preview-word="${esc(item.term)}"
+        data-preview-zh="${esc(item.zh)}"
+        data-preview-coll="${esc(item.coll)}"
+        data-preview-role="${esc(item.role)}"
+        data-preview-nuance="${esc(item.nuance)}">
+        <span lang="en">${esc(item.term)}</span><em>${esc(item.role)}</em>
+      </button>`
+    }).join('')}</div>
+  </div>`
+}
+function saveTermBookmark(term,w){
+  const clean=decodeURIComponent(term).trim(),k=clean.toLowerCase()
+  if(!safeWord(k))return
+  const had=s.bookmarks.includes(k)
+  const prior=s,before=JSON.stringify(s)
+  if(had)s.bookmarks=s.bookmarks.filter(a=>a!==k)
+  else{
+    if(!deck().some(v=>id(v)===k)){
+      let book=s.books.find(b=>b.name==='关联表达'&&b.words.length<5000)
+      if(!book){book={name:'关联表达',words:[]};s.books.push(book)}
+      book.words.push(...parseBook(JSON.stringify([{word:clean,zh:w?.zh||'近义表达',skill:w?.skill||'Reading',syn:w?[w.word]:['related'],topic:'关联表达',hook:w?'通过 '+w.word+' 关联记忆。':'同义词馆收藏表达。'}]),'related.json'))
+    }
+    s.bookmarks.push(k)
+  }
+  pop.close()
+  if(!persist()){if(s===prior)s=JSON.parse(before);return}
+  toast(had?'已移出关联词复习':'已加入词库 · 关联词复习')
 }
 function linkedSense(w,j){
   const alias=w.syn[j].trim(),key=alias.toLowerCase()
@@ -638,7 +774,7 @@ document.addEventListener('input',e=>{
   if(!q){$('#matches').innerHTML='';return}
   const rank=w=>id(w)===q?0:id(w).startsWith(q)?1:2
   results=deck().filter(w=>[w.word,w.zh,...w.syn].some(v=>v.toLowerCase().includes(q))).sort((a,b)=>rank(a)-rank(b)).slice(0,10)
-  $('#matches').innerHTML=results.length?results.map((w,j)=>button('result:'+j,'<b>'+esc(w.word)+'</b><small>'+esc(w.zh)+'</small>','lookup')).join(''):'<p class="hint">没有匹配的词条</p>'
+  $('#matches').innerHTML=results.length?results.map((w,j)=>`<button class="lookup" data-do="result:${j}" data-preview-word="${esc(w.word)}"><b lang="en">${esc(w.word)}</b><small>${esc(w.zh)}</small></button>`).join(''):'<p class="hint">没有匹配的词条</p>'
 })
 const mask=w=>w.example?.replace(new RegExp('\\b'+w.word+'\\b','gi'),'______')
 function memoryNotes(w,info){
@@ -723,33 +859,72 @@ function editKeys(){
   }
 }
 
+const srsIntroKey='ain-ielts.srsIntro.v1'
+function showSrsGuide(manual=false){
+  try{localStorage.setItem(srsIntroKey,'1')}catch{}
+  popup(manual?'三档记忆排期规则':'开始前 · 三档记忆节奏（仅首次提示）',`<div class="srs-guide">
+    <div class="srs-guide-row"><span class="grade-dot" style="background:var(--accent)"></span><div><b>认识</b><small>按艾宾浩斯 / SM-2 记忆曲线自动拉长下次复习间隔（1 → 2 → 4 → 7 → 15 → 30 天）</small></div></div>
+    <div class="srs-guide-row"><span class="grade-dot" style="background:var(--accent-warm)"></span><div><b>模糊</b><small>本轮后半段自动重测一次，并在次日优先安排复习</small></div></div>
+    <div class="srs-guide-row"><span class="grade-dot" style="background:var(--status-error)"></span><div><b>不认识</b><small>几张卡片后立即回炉再记，并加入错词巩固，直到真正掌握</small></div></div>
+  </div>
+  <p class="hint">为保持背词界面清爽专注，评分按钮上不再重复显示天数。随时可点右上角「?」回顾。</p>
+  <div class="actions">${button('close','知道了，开始背词')}</div>`)
+}
+function extractIpaAndNote(w){
+  const raw=(w.root||'').trim()
+  const ipa=/^\/([^/]+)\/(?:\s*·\s*(.*))?$/.exec(raw)
+  const form=ipa?(ipa[2]||''):raw
+  const recall=w.collZh&&w.hook?.startsWith('用“'+w.collZh+'”回想 ')
+  const hook=recall?'':(w.hook||'')
+  const tip=[form,hook].filter(Boolean).join(' · ')
+  return {ipa:ipa?'/'+ipa[1]+'/':'', form, hook, tip}
+}
+
 function card(){
   if(!session)return
   stopSound()
+  hideHover(true)
   const {arr,title,i,flip}=session,w=arr[i]
+  const allDeck=deck()
   const review=session.reviews?.has(id(w))
-  const forecast=plan(s.cards[id(w)],1)
   const reading=arr.slice(0,i).includes(w)?'本轮回炉':review?'到期与错词回顾':title
   const link=encodeURIComponent(w.word.toLowerCase().replaceAll(' ','-'))
-  const info=(label,value)=>value?`<div><small>${label}</small>${esc(value)}</div>`:''
+  const sc=sceneForWord(w,allDeck)
+  const richSyns=richSynonymsFor(w,allDeck)
+  const {ipa,tip}=extractIpaAndNote(w)
+  const activeColl=w.coll&&w.collZh&&w.coll.toLowerCase().includes(id(w))
+  const scenePeers=(sceneSummary(allDeck)[sc.id-1]?.words||[]).filter(v=>id(v)!==id(w)).slice(0,5).map(v=>v.word).join(' · ')
+
   main.innerHTML=`<div class="study recall">
-   <div class="row">${tool('home','back','暂停并退出')}<b>${esc(reading)}</b><span>${button('grade-keys','快捷键','textbtn keys')} ${i+1} / ${arr.length}</span></div>${progress(i+1,arr.length)}
-   ${session.slot==='short'?`<div class="shortRow">${icon('timer',17)}<b id="short-clock">${clockText(session.ms)}</b><small>剩余时间</small>${button('home','提前结束，保留进度','textbtn')}</div>`:''}
+   <div class="row">${tool('home','back','暂停并退出')}<b>${esc(reading)}</b><span><button type="button" class="textbtn keys" data-do="srs-help" data-tip="认识：动态拉长复习周期 · 模糊：本轮重测+明日优先 · 不认识：当轮回炉" aria-label="记忆规则说明">?</button>${button('grade-keys','快捷键','textbtn keys')} ${i+1} / ${arr.length}</span></div>${progress(i+1,arr.length)}
+   ${session.slot==='short'?`<div class="shortRow">${icon('timer',17)}<b id="short-clock">${clockText(session.ms)}</b><small>剩余</small>${button('home','暂停保存','textbtn')}</div>`:''}
    <article class="box flash${flip?' turned':''}">
-   <div class="tag">${esc(w.skill||'我的词书')} · ${esc(w.topic||title)}</div>
+   <div class="flash-top-tags">
+     <span class="c-pill" data-tip="${esc('刘洪波《雅思词汇真经》'+sc.code+' '+sc.title+' · '+sc.focus+(scenePeers?' · 同场景词：'+scenePeers:''))}">真经 ${sc.code} · ${esc(sc.title)}</span>
+     <span class="c-pill muted-pill">${esc(w.skill||'词汇')} · ${esc(w.topic||title)}</span>
+   </div>
    <h1 lang="en">${esc(w.word)}</h1>
-   <div class="actions center">${['GB','US'].map((ac,j)=>button('sound:'+ac,icon('sound',17)+(j?'美音':'英音'),'chip '+(s.accent===ac?'on':''))).join('')}${button('slow','0.75× 慢速','chip')}</div>
+   ${ipa?`<div class="flash-ipa">${esc(ipa)}</div>`:''}
+   <div class="actions center">${['GB','US'].map((ac,j)=>button('sound:'+ac,icon('sound',16)+(j?'美':'英'),'chip '+(s.accent===ac?'on':''))).join('')}${button('slow','0.75×','chip')}</div>
    ${flip?`<h2>${esc(w.zh)}</h2>
-   <div class="detail">${memoryNotes(w,info)}${synonyms(w)}${phrase(w)}</div>
-   ${w.example?`<div class="context">${button('sentence',icon('sound',16)+' 跟读','textbtn')}${esc(w.example)}<p>${esc(w.cn)}</p></div>`:''}`:
-   `<div class="think">${w.example?esc(mask(w)):'想一想，这个词是什么意思？'}</div>${button('flip','查看释义 <kbd>Space</kbd>')}`}
-   <div class="j-context">${button('evidence',icon('book',16)+' 查看真题语境与练习句','textbtn')}</div>
-   <div class="dict"><a target="_blank" rel="noopener noreferrer" href="https://www.oxfordlearnersdictionaries.com/definition/english/${link}">牛津词典 ↗</a><a target="_blank" rel="noopener noreferrer" href="https://dictionary.cambridge.org/dictionary/english/${link}">剑桥词典 ↗</a></div>
+   ${synonyms(w)}
+   <div class="flash-zj-bar">
+     ${w.coll?`<div class="zj-coll-box" data-tip="${esc('真经地道搭配 · '+(w.collZh||'语境高频组合'))}"><div><em>搭</em><b lang="en">${esc(w.coll)}</b>${w.collZh?' <small>'+esc(w.collZh)+'</small>':''}</div>${activeColl?button('recall','拼写自测','textbtn'):''}</div>`:''}
+     ${tip?`<button type="button" class="zj-note-chip" data-do="note-pop" data-tip="${esc(tip)}"><em>记</em>词源与助记</button>`:''}
+   </div>
+   ${w.example?`<div class="context">${button('sentence',icon('sound',16)+' 跟读','textbtn')}<span lang="en">${esc(w.example)}</span><p>${esc(w.cn)}</p></div>`:''}`:
+   `<div class="think">${w.example?esc(mask(w)):'先在脑海里回想词义与同义替换…'}</div>
+   ${richSyns.length?`<div class="flash-front-syn" data-tip="${esc('同义线索：'+richSyns.map(x=>x.term).join(' · '))}">${icon('link',13)} 关联 ${richSyns.length} 个同义替换（碰一碰偷看线索）</div><br>`:''}
+   ${button('flip','查看释义 <kbd>Space</kbd>')}`}
+   <div class="j-context">${button('evidence',icon('book',15)+' 真题语境','textbtn')}</div>
+   <div class="dict"><a target="_blank" rel="noopener noreferrer" href="https://www.oxfordlearnersdictionaries.com/definition/english/${link}">Oxford ↗</a><a target="_blank" rel="noopener noreferrer" href="https://dictionary.cambridge.org/dictionary/english/${link}">Cambridge ↗</a></div>
    </article>
-   ${flip?`<div class="grades">${ratings.map((r,j)=>button('rate:'+(j+1),`<b>${icon(['check','timer','repeat'][j],15)}${r} <kbd>${keyName(gradeKeys[j])}</kbd></b><small>${[forecast.interval+' 天后','明日优先','马上回炉'][j]}</small>`,'grade')).join('')}</div>
-   <p class="hint centerText">选「认识」预计 ${forecast.due} 复习 · 模糊词将在本轮后段重测</p>`:''}
-   <p class="hint centerText">${left()?'再掌握 '+left()+' 个词就能打卡':'今日打卡完成'}</p></div>`
+   ${flip?`<div class="grades clean-grades">${ratings.map((r,j)=>`<button class="grade ${['grade-know','grade-fuzzy','grade-miss'][j]}" data-do="rate:${j+1}"><span class="grade-dot"></span><b>${r}</b><kbd>${keyName(gradeKeys[j])}</kbd></button>`).join('')}</div>`:''}
+   <p class="hint centerText">${left()?'距今日打卡还差 '+left()+' 词':'今日已打卡 ✓'}</p></div>`
   window.scrollTo(0,0)
+  try{
+    if(!localStorage.getItem(srsIntroKey)&&!pop.open)showSrsGuide(false)
+  }catch{}
 }
 function rate(n){
   if(!session?.flip)return
@@ -871,10 +1046,43 @@ document.addEventListener('click',async e=>{
   if(!btn)return
   if(session?.busy||game?.busy)return
   const [act,arg]=btn.dataset.do.split(':'),n=Number(arg)
-  if((session||game)&&!['home','map','library','games','export','raw','close'].includes(act)&&!fresh())return
-  if(['home','map','library','errors','games',...modes].includes(act))return go(act)
+  if((session||game)&&!['home','synonyms','map','library','games','export','raw','close'].includes(act)&&!fresh())return
+  if(['home','synonyms','map','library','errors','games',...modes].includes(act))return go(act)
   const w=session?.arr[session.i]
   switch(act){
+    case 'scene-syn':return go('synonyms',{scene:n})
+    case 'srs-help':return showSrsGuide(true)
+    case 'note-pop':{
+      if(!w)return
+      const {form,hook}=extractIpaAndNote(w)
+      return popup(w.word+' · 词源与记忆联想',`<div class="related">${form?'<p><b>词形与构词</b><br>'+esc(form)+'</p>':''}${hook?'<p><b>记忆联想</b><br>'+esc(hook)+'</p>':''}</div>`)
+    }
+    case 'synterm':{
+      const term=decodeURIComponent(arg)
+      ctx().speak(term,s.accent)
+      const hit=deck().find(v=>id(v)===term.toLowerCase())
+      if(hit&&session){
+        const saved=s.bookmarks.includes(id(hit))
+        return popup(hit.word,`<div class="related"><small>${esc(hit.skill||'核心词')} · ${esc(hit.pos||'')}</small><h3>${esc(hit.zh)}</h3><p lang="en">${esc(hit.coll||hit.example||'')}</p><div class="actions">${button('jumpterm:'+encodeURIComponent(hit.word),'跳看该词卡','btn light')}${button('saveterm:'+encodeURIComponent(hit.word),saved?'已收藏 · 移出':'加入关联词复习')}</div></div>`)
+      }
+      return saveTermBookmark(arg,w)
+    }
+    case 'saveterm':hideHover(true);return saveTermBookmark(arg,w)
+    case 'jumpterm':{
+      hideHover(true)
+      const term=decodeURIComponent(arg).toLowerCase()
+      const hit=deck().find(v=>id(v)===term)
+      if(!hit)return
+      pop.close()
+      if(session){
+        session.arr.splice(session.i+1,0,hit)
+        if(w)session.arr.splice(session.i+2,0,w)
+        session.i++;session.flip=true;checkpoint();return card()
+      }
+      start([hit],'同义词速查');if(session){session.flip=true;checkpoint();card()}
+      return
+    }
+    case 'hover-speak':return ctx().speak(decodeURIComponent(arg),s.accent)
     case 'challenge':case 'classic':return go(act)
     case 'profile':return go('profile')
     case 'reminder':return openReminder()
@@ -1039,6 +1247,100 @@ function showHeat(e){
 }
 main.addEventListener('focusin',showHeat)
 main.addEventListener('click',showHeat)
+// 全局「碰到了就可以看」悬浮速览引擎（支持桌面端零点击悬浮与触屏轻点）
+let hoverTimer=null, hoverAnchor=null
+function hideHover(immediate=false){
+  clearTimeout(hoverTimer)
+  if(!hoverEl)return
+  if(immediate){
+    hoverAnchor=null
+    hoverEl.classList.remove('show')
+    hoverEl.hidden=true
+    return
+  }
+  hoverTimer=setTimeout(()=>{
+    hoverAnchor=null
+    hoverEl.classList.remove('show')
+    hoverEl.hidden=true
+  },130)
+}
+function positionHover(anchor){
+  if(!hoverEl||!anchor?.isConnected)return
+  const rect=anchor.getBoundingClientRect()
+  const w=hoverEl.offsetWidth||290, h=hoverEl.offsetHeight||120
+  let left=rect.left+rect.width/2-w/2
+  left=Math.max(12,Math.min(window.innerWidth-w-12,left))
+  let topPos=rect.top-h-10
+  if(topPos<12)topPos=Math.min(window.innerHeight-h-12,rect.bottom+10)
+  hoverEl.style.left=Math.round(left)+'px'
+  hoverEl.style.top=Math.round(topPos)+'px'
+}
+function showHoverFor(target){
+  if(!hoverEl)return
+  clearTimeout(hoverTimer)
+  const wordAttr=target.dataset.previewWord
+  const tipAttr=target.dataset.tip
+  if(!wordAttr&&!tipAttr)return
+  hoverAnchor=target
+  if(wordAttr){
+    const currentWord=session?.arr?.[session.i]||null
+    const info=wordPreviewData(wordAttr,deck(),currentWord)||{
+      word:wordAttr,key:wordAttr.toLowerCase(),ipa:'',pos:'',zh:target.dataset.previewZh||'',
+      coll:target.dataset.previewColl||'',nuance:target.dataset.previewNuance||'',
+      role:target.dataset.previewRole||'同义替换',scene:'',syns:[],inDeck:false
+    }
+    const zh=target.dataset.previewZh||info.zh
+    const coll=target.dataset.previewColl||info.coll
+    const role=target.dataset.previewRole||info.role
+    const nuance=target.dataset.previewNuance||info.nuance
+    const saved=s.bookmarks.includes(info.key)
+    const enc=encodeURIComponent(info.word)
+    hoverEl.innerHTML=`<div class="hc-top">
+      <div class="hc-word"><b lang="en">${esc(info.word)}</b>${info.ipa?`<span>${esc(info.ipa)}</span>`:''}</div>
+      <span class="hc-role">${esc(role)}</span>
+    </div>
+    ${zh?`<div class="hc-zh">${esc(zh)}</div>`:''}
+    ${coll?`<div class="hc-coll"><em>搭</em><span lang="en">${esc(coll)}</span>${info.collZh?' · '+esc(info.collZh):''}</div>`:''}
+    ${nuance?`<div class="hc-nuance">${esc(nuance)}</div>`:''}
+    ${info.syns?.length?`<div class="hc-syns">${info.syns.map(sy=>`<span lang="en">↔ ${esc(sy)}</span>`).join('')}</div>`:''}
+    <div class="hc-actions">
+      <button type="button" data-do="hover-speak:${enc}">${icon('sound',14)} 发音</button>
+      ${safeWord(info.key)?`<button type="button" data-do="saveterm:${enc}">${saved?'✓ 已收藏':'+ 收藏'}</button>`:''}
+      ${info.inDeck&&(!currentWord||id(currentWord)!==info.key)?`<button type="button" data-do="jumpterm:${enc}">查看词卡 ↗</button>`:''}
+    </div>`
+  }else{
+    hoverEl.innerHTML=`<div class="hc-tip-only">${esc(tipAttr)}</div>`
+  }
+  hoverEl.hidden=false
+  positionHover(target)
+  requestAnimationFrame(()=>hoverEl.classList.add('show'))
+}
+document.addEventListener('pointerover',e=>{
+  if(e.pointerType==='touch')return
+  if(hoverEl&&hoverEl.contains(e.target)){clearTimeout(hoverTimer);return}
+  const t=e.target.closest('[data-preview-word],[data-tip]')
+  if(!t){if(hoverAnchor)hideHover();return}
+  if(t===hoverAnchor){clearTimeout(hoverTimer);return}
+  showHoverFor(t)
+})
+document.addEventListener('pointerout',e=>{
+  if(e.pointerType==='touch')return
+  if(!hoverAnchor)return
+  const rel=e.relatedTarget
+  if(rel&&(hoverAnchor.contains(rel)||(hoverEl&&hoverEl.contains(rel))))return
+  hideHover()
+})
+document.addEventListener('focusin',e=>{
+  const t=e.target.closest?.('[data-preview-word],[data-tip]')
+  if(t)showHoverFor(t)
+})
+document.addEventListener('focusout',e=>{
+  if(hoverEl&&e.relatedTarget&&hoverEl.contains(e.relatedTarget))return
+  if(hoverAnchor)hideHover()
+})
+window.addEventListener('scroll',()=>{if(hoverAnchor)hideHover(true)},{passive:true})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideHover(true)})
+
 go();loadMaterials()
 bootReminder(()=>{
   const date=day()

@@ -1,0 +1,932 @@
+/* C-end Modern Vocab UX: Hover-to-Preview + Clean Visual Hierarchy + Synonym Hub */
+
+/* 1. 全局「碰到了就可以看」丝滑悬浮预览卡 */
+#hoverCard {
+  position: fixed;
+  z-index: 60;
+  width: min(312px, calc(100vw - 24px));
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: 0 14px 38px rgba(16, 38, 28, 0.14), 0 2px 8px rgba(16, 38, 28, 0.06);
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(4px) scale(0.985);
+  transition: opacity 0.15s var(--ease), transform 0.15s var(--ease);
+}
+[data-theme=dark] #hoverCard {
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.48);
+}
+#hoverCard.show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+#hoverCard[hidden] {
+  display: none;
+}
+.hc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hc-word {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.hc-word b {
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.hc-word span {
+  font-size: 12px;
+  color: var(--muted);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+}
+.hc-role {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--accent);
+  white-space: nowrap;
+}
+.hc-zh {
+  margin: 7px 0 6px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+  line-height: 1.45;
+}
+.hc-coll {
+  font-size: 12.5px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  margin: 6px 0;
+}
+.hc-coll em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--accent);
+  margin-right: 5px;
+}
+.hc-nuance {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+  margin-top: 4px;
+}
+.hc-syns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+.hc-syns span {
+  font-size: 11.5px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.hc-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.hc-actions button {
+  font-size: 12px;
+  font-weight: 650;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.hc-actions button:hover {
+  background: var(--soft);
+  color: var(--accent);
+}
+.hc-tip-only {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+/* 2. 首页 C 端极简信息层级重构（对标墨墨 / 不背单词 / 多邻国） */
+.c-home {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.c-lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(270px, 0.85fr);
+  gap: 18px;
+  align-items: stretch;
+}
+.c-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 24px;
+  background: linear-gradient(135deg, var(--soft) 0%, color-mix(in srgb, var(--card) 58%, var(--soft)) 100%);
+  border: 1px solid var(--line);
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 268px;
+}
+.c-hero .etch {
+  opacity: 0.82;
+  width: min(35%, 240px);
+  right: 3%;
+}
+.c-hero-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  position: relative;
+  z-index: 1;
+}
+.c-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 650;
+  background: var(--card);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+}
+.c-pill.muted-pill {
+  color: var(--muted);
+  border-color: var(--line);
+}
+.c-hero h1 {
+  position: relative;
+  z-index: 1;
+  font-family: "Songti SC", "Noto Serif CJK SC", serif;
+  font-size: clamp(30px, 3.2vw, 42px);
+  margin: 14px 0 16px;
+  letter-spacing: 0.01em;
+}
+.c-queue-pills {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  position: relative;
+  z-index: 1;
+}
+.c-qpill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--card) 86%, transparent);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.c-qpill:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.c-qpill b {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.c-qpill.warn b {
+  color: var(--error-ink);
+}
+.c-qpill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.c-qpill.new-dot i {
+  background: var(--accent-warm);
+}
+.c-qpill.warn i {
+  background: var(--status-error);
+}
+.c-cta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+  position: relative;
+  z-index: 1;
+}
+.c-cta-row .btn.cta {
+  margin-top: 0;
+  padding: 13px 28px;
+  border-radius: 15px;
+  font-size: 16px;
+}
+
+/* 右侧环形打卡与 7 日圆点卡 */
+.c-ring-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 22px 24px;
+  border-radius: 24px;
+}
+.c-ring-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.c-ring-body {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 12px 0;
+}
+.c-ring-svg {
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+}
+.c-ring-track {
+  stroke: var(--line);
+}
+.c-ring-bar {
+  stroke: var(--accent);
+  transition: stroke-dashoffset 0.5s var(--ease);
+}
+.c-ring-num strong {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.c-ring-num span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.c-streak-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--warm-bg);
+  color: var(--warm-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.c-streak-pill svg {
+  width: 16px;
+  height: 18px;
+}
+.c-week-dots {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.c-wdot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--muted);
+  padding: 2px 4px;
+  border-radius: 8px;
+}
+.c-wdot i {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+}
+.c-wdot.now {
+  color: var(--accent);
+  font-weight: 700;
+}
+.c-wdot.now i {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.c-wdot.hit i {
+  background: var(--primary);
+  color: var(--on-brand);
+}
+
+/* 渐进式收纳：单行备考目标与大盘胶囊条（不占满整屏） */
+.c-plan-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 20px;
+  border-radius: 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.c-plan-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.c-plan-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+}
+.c-plan-badge strong {
+  color: var(--accent);
+  font-size: 16px;
+}
+.c-plan-mini-bar {
+  width: 110px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+}
+.c-plan-mini-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 99px;
+}
+.c-plan-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.c-plan-right b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 底部三张高视觉识别入口卡（少文字、强视觉） */
+.c-bento {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.c-bento-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px 22px;
+  border-radius: 20px;
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--line);
+  transition: transform 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+.c-bento-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.c-bento-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.c-bento-title {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.c-bento-title b {
+  font-size: 16px;
+  display: block;
+}
+.c-bento-title small {
+  font-size: 12.5px;
+}
+.c-bento-visual {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.c-mini-chip {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.c-mini-chip.accent {
+  background: var(--soft);
+  color: var(--accent);
+  border-color: transparent;
+}
+
+/* 3. 背词卡片视觉层级重构 & 极简打分按钮 */
+.flash-top-tags {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.flash-ipa {
+  display: inline-block;
+  font-size: 14px;
+  color: var(--muted);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  margin: -4px 0 10px;
+}
+.flash-syn-zone {
+  margin: 14px 0 12px;
+  padding: 12px 15px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--soft) 55%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+  text-align: left;
+}
+.flash-syn-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.flash-syn-head small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.flash-syn-head span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.flash-syn-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.syn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 11px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.syn-pill em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--accent);
+}
+.syn-pill:hover, .syn-pill:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+.flash-zj-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+  text-align: left;
+}
+.zj-coll-box {
+  flex: 1 1 220px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 13px;
+  border-radius: 13px;
+  background: var(--bg);
+  font-size: 14px;
+}
+.zj-coll-box em, .zj-note-chip em {
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 750;
+  color: var(--accent);
+  background: var(--soft);
+  padding: 2px 6px;
+  border-radius: 6px;
+  margin-right: 6px;
+}
+.zj-note-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 13px;
+  border-radius: 13px;
+  background: var(--bg);
+  border: 1px dashed var(--line);
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.zj-note-chip:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.flash-front-syn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--muted);
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--bg);
+  margin-bottom: 14px;
+}
+
+/* 极简三档反馈按钮（无记忆时间干扰，纯视觉色点 + 词义反馈） */
+.grades.clean-grades {
+  gap: 12px;
+  margin-top: 12px;
+}
+.grades.clean-grades .grade {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 54px;
+  border-radius: 16px;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 12px 14px;
+}
+.grade-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.grade-know .grade-dot { background: var(--accent); }
+.grade-fuzzy .grade-dot { background: var(--accent-warm); }
+.grade-miss .grade-dot { background: var(--status-error); }
+
+/* 首次进入词卡的记忆节奏可视化轻引导卡 */
+.srs-guide {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 20px;
+}
+.srs-guide-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--bg);
+}
+.srs-guide-row .grade-dot {
+  width: 11px;
+  height: 11px;
+}
+.srs-guide-row b {
+  display: block;
+  font-size: 15px;
+}
+.srs-guide-row small {
+  font-size: 12.5px;
+}
+
+/* 4. 独立「同义词训练馆」模块样式 */
+.zj-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.zj-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr);
+  gap: 20px;
+  align-items: center;
+  background: linear-gradient(135deg, var(--soft) 0%, var(--card) 100%);
+}
+.zj-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.zj-hero h1 {
+  margin: 8px 0 12px;
+  font-size: clamp(26px, 2.6vw, 34px);
+}
+.zj-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.zj-metrics span {
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.zj-metrics b {
+  color: var(--ink);
+}
+.zj-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.zj-mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 15px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.zj-mode-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+.zj-mode-card b {
+  display: block;
+  font-size: 14.5px;
+}
+.zj-mode-card small {
+  font-size: 12px;
+}
+.zj-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.zj-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.zj-search-wrap {
+  margin-left: auto;
+  flex: 1 1 240px;
+  max-width: 340px;
+}
+#zj-search {
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-size: 14px;
+}
+.zj-scenes {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+.zj-scene-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.zj-scene-pill em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--accent);
+  font-weight: 750;
+}
+.zj-scene-pill small {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.zj-scene-pill.on, .zj-scene-pill:hover {
+  background: var(--soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+.zj-scene-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-radius: 15px;
+  background: var(--soft);
+  flex-wrap: wrap;
+}
+.zj-scene-bar b {
+  margin-right: 10px;
+  color: var(--accent);
+}
+.zj-scene-bar span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.zj-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 14px;
+}
+.zj-card {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.zj-card h3 {
+  margin: 0;
+  font-size: 16.5px;
+}
+.zj-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.zj-card-meta, .zj-q-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.zj-q-tags {
+  justify-content: center;
+  margin-bottom: 10px;
+}
+.zj-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--accent);
+}
+.zj-pill.role, .zj-pill.soft {
+  background: var(--bg);
+  color: var(--muted);
+}
+.zj-chain {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 2px;
+}
+.zj-word-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 11px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.zj-word-chip.anchor {
+  background: color-mix(in srgb, var(--soft) 70%, var(--card));
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+}
+.zj-word-chip.mastered span::after {
+  content: " ✓";
+  color: var(--accent);
+  font-size: 11px;
+}
+.zj-word-chip small {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 450;
+}
+.zj-word-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+.zj-q-ctx {
+  font: 500 17px/1.6 Georgia, serif;
+  background: var(--bg);
+  padding: 14px 16px;
+  border-radius: 13px;
+  color: var(--ink);
+  margin: 12px 0 18px;
+}
+.answer.right-ans {
+  border-color: var(--accent) !important;
+  background: var(--soft) !important;
+  color: var(--accent) !important;
+  font-weight: 700;
+}
+.answer.wrong-ans {
+  border-color: var(--status-error) !important;
+  background: var(--error-bg) !important;
+  color: var(--error-ink) !important;
+}
+.zj-explain {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg);
+  text-align: left;
+}
+.zj-explain.ok b { color: var(--accent); }
+.zj-explain.bad b { color: var(--error-ink); }
+.zj-explain p { margin: 6px 0 12px; font-size: 14px; }
+.zj-pair {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.zj-badge-big {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: var(--soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  margin: 0 auto 14px;
+}
+
+@media (max-width: 920px) {
+  .c-lead, .zj-hero {
+    grid-template-columns: 1fr;
+  }
+  .c-bento, .zj-modes {
+    grid-template-columns: 1fr;
+  }
+  .zj-search-wrap {
+    max-width: none;
+  }
+}

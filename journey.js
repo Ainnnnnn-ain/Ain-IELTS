@@ -54,7 +54,8 @@ export function journey(root,s,ctx){
           <i>${!open?icon('lock',16):i===4?icon('flag'):score?.passed?icon('check'):numbered(i+1)}</i>
           <b>${label}</b>${score?stars(score.stars):`<small>${state}</small>`}</button>`
       }).join('')
-      return `<article class="box j-chapter"><div class="row"><div><small>CH. ${numbered(n)}</small><h2>${esc(c.title)}</h2></div>
+      const tipWords=c.words.slice(0,6).map(w=>w.word).join(' · ')
+      return `<article class="box j-chapter"><div class="row"><div data-tip="本章核心词预览：${esc(tipWords)} 等 ${c.words.length} 词"><small>CH. ${numbered(n)}</small><h2>${esc(c.title)}</h2></div>
         <div class="j-emblem">${pass?icon('spark')+' 已通关 · ':''}掌握 ${rate}%</div></div><div class="j-path">${buttons}</div>
         <div class="row"><small>未学 ${left} / ${c.words.length} 词</small>${extra}</div></article>`
     }).join('')
@@ -71,6 +72,7 @@ export function journey(root,s,ctx){
       <p class="hint">第四阶闯关默认计时，自由复习可关闭。Boss 优先收录全章薄弱词，题数可能增加。通关后或在自由复习中可分批补练未学词，不影响星级。</p>
       ${!t.skipped&&!t.results['5-5']?.passed?button('placement','跳级测验 · 15 题答对 85% 进入第二阶','textbtn'):'<small>第二阶已解锁</small>'}
       <button data-do="classic" class="btn light">经典词卡 · 120 关 ${icon('right',16)}</button>
+      <button data-do="games" class="btn light">专项快练 · 4 题型 ${icon('right',16)}</button>
       </aside><div class="j-list"><div class="row"><h2>${names[stage-1]}</h2><small>${tasks[stage-1]}</small></div>${path}</div></div>`
   }
   function launch(chapter,level,kind,ids,total=ids.length,positions){
