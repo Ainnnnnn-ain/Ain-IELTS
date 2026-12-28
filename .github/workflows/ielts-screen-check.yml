@@ -13,6 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: sudo apt-get update -qq && sudo apt-get install -y fonts-noto-cjk
       - run: node offline.mjs
       - run: |
           npm install --prefix "$RUNNER_TEMP/qa" playwright-core@1.51.1
@@ -23,10 +24,10 @@ jobs:
             const b=await chromium.launch({channel:'chrome'});
             const p=await b.newPage({viewport:{width:1536,height:880},deviceScaleFactor:1.5,reducedMotion:'reduce'});
             await p.goto(require('url').pathToFileURL(process.cwd()+'/preview.html').href);
-            await p.waitForSelector('.hero');
+            await p.waitForSelector('.c-hero');
             for(const name of ['home','synonyms','map','library']){
               if(name!=='home')await p.click('nav [data-do="'+name+'"]');
-              await p.waitForTimeout(600);
+              await p.evaluate(()=>document.fonts.ready); await p.waitForTimeout(600);
               await p.screenshot({path:'docs/screens/'+name+'.png'});
             }
             await b.close()
