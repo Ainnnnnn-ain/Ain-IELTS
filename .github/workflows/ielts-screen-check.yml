@@ -3,7 +3,7 @@ on:
   push:
     branches: [docs/ielts-screen-check-1228]
 permissions:
-  contents: write
+  contents: read
 jobs:
   capture:
     runs-on: ubuntu-latest
@@ -22,21 +22,24 @@ jobs:
           const {chromium}=require('playwright-core');
           (async()=>{
             const b=await chromium.launch({channel:'chrome'});
-            const p=await b.newPage({viewport:{width:1536,height:880},deviceScaleFactor:1.5,reducedMotion:'reduce'});
-            await p.goto(require('url').pathToFileURL(process.cwd()+'/preview.html').href);
-            await p.waitForSelector('.c-hero');
-            for(const name of ['home','synonyms','map','library']){
-              if(name!=='home')await p.click('nav [data-do="'+name+'"]');
-              await p.evaluate(()=>document.fonts.ready); await p.waitForTimeout(600);
-              await p.screenshot({path:'docs/screens/'+name+'.png'});
+            for (const [width,height] of [[375,667],[390,844],[430,932],[1366,680]]){
+              const mobile=width<800;
+              const p=await b.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'});
+              p.setDefaultTimeout(5000);
+              await p.goto(require('url').pathToFileURL(process.cwd()+'/preview.html').href);
+              const hit=async a=>p.locator('[data-do="'+a+'"]').first()[mobile?'tap':'click']();
+              await hit('start');
+              await p.waitForTimeout(600);
+              if(await p.locator('dialog[open]').count())await p.keyboard.press('Escape');
+              for(let i=0;i<3;i++){
+                if(mobile)await hit('flip');else await p.keyboard.press('Space');
+                await p.waitForSelector('.grade');
+                console.log('CHECK',width,await p.evaluate(()=>[innerWidth,document.documentElement.scrollWidth,innerHeight,Math.round(document.querySelector('.grades').getBoundingClientRect().bottom),document.querySelector('.flash h1').innerText].join(',')));
+                if(mobile)await hit('rate:'+(i+1));else await p.keyboard.press(['Space','a','d'][i]);
+                await p.waitForSelector('[data-do="flip"]');
+              }
+              await p.close()
             }
             await b.close()
           })().catch(e=>{console.error(e);process.exit(1)})
           NODE
-      - run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f docs/screens/*.png preview.html
-          git commit -m 'Capture four screens and refresh offline build'
-          git push origin HEAD:refs/heads/docs/ielts-screen-check-1228
-      - run: npm test
