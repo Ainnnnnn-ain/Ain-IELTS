@@ -456,7 +456,7 @@ const keywordRules = [
 let zjCache = null
 
 function ensureIndex(deck = words) {
-  if (zjCache && zjCache.size === deck.length) return zjCache
+  if (zjCache && (zjCache.deck === deck || (zjCache.deck.length === deck.length && deck.every((w,i) => w === zjCache.deck[i])))) return zjCache
   const byId = new Map()
   const reverseSyn = new Map()
   const bySharedSyn = new Map()
@@ -513,7 +513,7 @@ function ensureIndex(deck = words) {
     }
   }
 
-  zjCache = {size: deck.length, byId, reverseSyn, bySharedSyn, byGloss, cleanTokens, sceneMap, sceneGroups, clusterByWord, glossary}
+  zjCache = {deck, byId, reverseSyn, bySharedSyn, byGloss, cleanTokens, sceneMap, sceneGroups, clusterByWord, glossary}
   return zjCache
 }
 
@@ -659,96 +659,133 @@ export function wordPreviewData(term, deck = words, contextWord = null) {
   }
 }
 
-// 从精选词群与全词库构建充沛的专项训练题（阅读替换 / 写作升级 / 四组连线）
+// A theme can contain opposites and related words. Pair only the sense used
+// in this sentence with its paraphrase. Distractors refer to other rows of
+// the same part of speech, so both directions use the same reviewed choices.
+const practiceRows = {
+  'c01-1': ['catastrophe', 'a devastating event', 'The flood became a national ___ when it destroyed most of the rice crop.', 'breakthrough conflict consensus'],
+  'c01-2': ['degradation', 'a decline in quality', 'Researchers linked soil ___ to the loss of organic matter after years of intensive farming.', 'proportion altitude intake'],
+  'c01-3': ['altitude', 'height above sea level', 'The campsite stood at an ___ of 2,400 metres, well above the valley floor.', 'expenditure intake orbit'],
+  'c01-4': ['scarce', 'in short supply', 'After six months without rain, drinking water became ___ and the village introduced rationing.', 'abundant temporary accessible'],
+  'c02-1': ['vegetation', 'plants in an area', 'The survey of riverside ___ recorded grasses, shrubs and several species of tree.', 'habitat heritage fabric'],
+  'c02-2': ['cultivate', 'grow and tend', 'Families use small plots beside the river to ___ vegetables for the local market.', 'discard allocate acquire'],
+  'c02-3': ['fertile', 'good for growing crops', 'A thick layer of nutrient-rich silt made the land so ___ that farmers could grow two crops a year.', 'scarce accessible durable'],
+  'c03-1': ['preserve', 'keep intact', 'The park created a buffer zone to ___ the last remaining nesting sites.', 'jeopardise acquire discard'],
+  'c03-2': ['jeopardise', 'put at risk', 'A road through the breeding grounds could ___ the survival of the birds.', 'preserve foster stimulate'],
+  'c03-3': ['habitat', 'natural home of a species', 'Old trees provide a suitable ___ for insects that depend on decaying wood.', 'orbit ancestor occupation'],
+  'c04-1': ['orbit', 'path around a body in space', 'The satellite completes one ___ around Earth every ninety minutes.', 'altitude conflict breakthrough'],
+  'c04-2': ['propel', 'drive forwards', 'Engineers fitted an extra motor to ___ the spacecraft towards Mars.', 'preserve restrict acquire'],
+  'c05-1': ['compulsory', 'required by the rules', 'Attendance at the safety workshop is ___ for all students entering the laboratory.', 'beneficial temporary crucial'],
+  'c05-2': ['acquire', 'gain through learning', 'By interviewing residents, students can ___ practical research skills.', 'allocate discard impose'],
+  'c06-1': ['hypothesis', 'a testable explanation', 'To test their ___ that light affects germination, the researchers placed half the seeds in darkness.', 'consensus legislation conflict'],
+  'c06-2': ['breakthrough', 'a major advance', 'The first battery to last a full year marked a ___ in the design of remote sensors.', 'catastrophe proportion hypothesis'],
+  'c07-1': ['heritage', 'traditions inherited from the past', 'Local schools teach traditional weaving to keep the cultural ___ of the island alive.', 'vegetation legislation consensus'],
+  'c08-1': ['nuance', 'a subtle difference in meaning', 'The translation preserved every fact but lost a ___ of the original greeting that conveyed respect.', 'conflict consensus proportion'],
+  'c08-2': ['consensus', 'general agreement', 'After three rounds of talks, the committee reached a ___ on how to divide the funds.', 'conflict hypothesis breakthrough'],
+  'c09-1': ['unwind', 'relax after a busy day', 'After a demanding day on the track, the athletes like to ___ by listening to music.', 'soar decline compete'],
+  'c10-1': ['durable', 'able to withstand wear', 'The chairs proved so ___ that they survived ten years of daily use without repairs.', 'temporary fertile scarce'],
+  'c11-1': ['fabric', 'textile material', 'The designer chose a light cotton ___ for the summer jackets.', 'heritage vegetation habitat'],
+  'c12-1': ['intake', 'amount consumed', 'Participants recorded their daily water ___ by measuring every drink.', 'expenditure altitude proportion'],
+  'c13-1': ['accommodation', 'a place to stay', 'The college offers furnished ___ to visiting students who need a room for a month.', 'occupation legislation habitat'],
+  'c14-1': ['accessible', 'easy to reach', 'A new bus route made the railway station more ___ to people without cars.', 'scarce renowned adverse'],
+  'c15-1': ['allocate', 'set aside for a purpose', 'The council will ___ ten per cent of its budget to public libraries.', 'discard impose acquire'],
+  'c16-1': ['proportion', 'share of the total', 'The ___ of commuters travelling by bicycle rose from one in ten to one in four.', 'intake expenditure altitude'],
+  'c16-2': ['expenditure', 'money spent', 'The city cut annual ___ on street lighting by switching to more efficient bulbs.', 'intake proportion legislation'],
+  'c17-1': ['legislation', 'laws enacted by a government', 'Parliament passed new ___ requiring companies to publish their emissions data.', 'consensus conflict expenditure'],
+  'c18-1': ['conflict', 'a clash of interests', 'The two groups both claimed the same land, leading to open ___ between them.', 'consensus heritage legislation'],
+  'c19-1': ['ancestor', 'an earlier member of a family line', 'The sisters traced their family tree back to a common ___ who lived in 1720.', 'occupation heritage habitat'],
+  'c20-1': ['mitigate', 'make less severe', 'The flood walls cannot prevent every flood, but they can ___ the damage to nearby homes.', 'stimulate preserve impose'],
+  'c20-2': ['foster', 'encourage the development of', 'The school formed mixed-age teams to ___ cooperation between younger and older pupils.', 'jeopardise discard impose'],
+  'c21-1': ['chronic', 'persisting for a long time', 'What began as a brief shortage of housing became a ___ problem that lasted decades.', 'temporary beneficial renowned'],
+  'c21-2': ['temperament', 'natural pattern of emotional responses', 'The twins differ in ___, as one stays calm while the other becomes anxious very quickly.', 'occupation heritage habitat'],
+  'c22-1': ['annually', 'once a year', 'The prize is awarded ___, at a ceremony held every September.', 'monthly weekly daily'],
+  'c22-2': ['crucial', 'essential to the outcome', 'The final vote was ___ because it alone determined whether the bill would pass.', 'temporary compulsory apparent'],
+  'cx-01': ['soar', 'rise very sharply', 'With demand far above supply, prices are expected to ___ from £20 to £80 in a month.', 'plummet decline fluctuate'],
+  'cx-02': ['plummet', 'fall very sharply', 'After the factory closed, daily output was forecast to ___ from 900 units to 40 overnight.', 'soar fluctuate stabilise'],
+  'cx-03': ['tackle', 'take action to deal with', 'The city introduced late-night buses to ___ the problem of overcrowding on the last train.', 'preserve stimulate impose'],
+  'cx-04': ['conducive', 'likely to help something happen', 'A quiet classroom with few distractions is ___ to independent study.', 'adverse accessible apparent'],
+  'cx-05': ['adverse', 'unfavourable', 'The committee postponed the race because of ___ weather conditions, including strong winds.', 'beneficial temporary durable'],
+  'cx-06': ['endorse', 'express public support for', 'After reviewing the evidence, all five unions agreed to ___ the proposal in a joint statement of support.', 'jeopardise discard mitigate'],
+  'cx-07': ['dispute', 'challenge the accuracy of', 'Citing errors in the survey, several researchers now ___ the claim that all households benefited.', 'endorse acquire foster'],
+  'cx-08': ['occupation', 'job or type of work', 'On the registration form, he listed his ___ as civil engineer.', 'temperament ancestor heritage'],
+  'cx-09': ['sophisticated', 'technically advanced', 'The laboratory uses ___ sensors capable of detecting tiny changes in pressure.', 'temporary compulsory scarce'],
+  'cx-10': ['apparent', 'easy to notice', 'The difference became ___ only when the two maps were placed side by side.', 'crucial temporary chronic'],
+  'cx-11': ['abundant', 'available in large quantities', 'Rainfall is so ___ in this valley that the reservoirs rarely run dry.', 'scarce adverse temporary'],
+  'cx-12': ['temporary', 'lasting for a limited period', 'The council provided ___ shelter for two weeks while the permanent homes were repaired.', 'durable renowned compulsory'],
+  'cx-13': ['renowned', 'widely admired and well known', 'The town is ___ for its glassware, which is on display in museums around the world.', 'accessible sophisticated crucial'],
+  'cx-14': ['instil', 'gradually teach a value or attitude', 'By returning every lost item, teachers hope to ___ a sense of honesty in their pupils.', 'jeopardise discard mitigate'],
+  'cx-15': ['impose', 'introduce as a binding rule', 'The council plans to ___ a ban on cars in the square from next April.', 'discard mitigate acquire'],
+  'cx-16': ['discard', 'throw away', 'The repair scheme encourages residents to fix old appliances rather than ___ them.', 'preserve acquire allocate']
+}
+
+const mainCards = new Set(words)
+const definitions = new Map(Object.values(practiceRows).map(([word,meaning]) => [word,meaning]))
+for (const [word,meaning] of Object.entries({
+  stimulate:'make more active', restrict:'put limits on', beneficial:'having a good effect',
+  decline:'go down', compete:'try to win', fluctuate:'move up and down', stabilise:'become steady',
+  monthly:'once a month', weekly:'once a week', daily:'once a day'
+})) definitions.set(word,meaning)
+
+function curatedQuestion(cluster, idx, upgrade) {
+  const [word, meaning, gap, other] = practiceRows[cluster.id]
+  const item = cluster.items.find(x => x.w === word)
+  const sentence = gap.replace('___',word)
+  const choices = [word,...other.split(' ')]
+  // Extra words are practice-only. Never grade a related anchor, another
+  // part of speech or an imported homograph for a question about this sense.
+  const card = idx.byId.get(word)
+  const wordObj = card && card.pos === item.pos && mainCards.has(card) ? card : null
+  return {
+    id: (upgrade ? 'up-' : 'rd-') + cluster.id,
+    clusterTitle: cluster.title,
+    scene: sceneByNumber.get(cluster.scene),
+    prompt: upgrade ? `哪个词能表达 “${meaning}” 并补全句子？` : `句中的 “${word}” 最接近哪个意思？`,
+    context: upgrade ? gap : sentence,
+    hint: upgrade ? '结合句意和搭配选词' : '按这句话中的意思选择释义',
+    answer: upgrade ? word : meaning,
+    options: upgrade ? choices : choices.map(w => definitions.get(w)),
+    explanation: `${word} · ${item.zh.replace(/；/g,'，')} · ${meaning}。${sentence}`,
+    wordObj
+  }
+}
+
 export function buildSynonymDrills(mode = 'reading', deck = words, sceneFilter = 0) {
   const idx = ensureIndex(deck)
   const poolClusters = SYNONYM_CLUSTERS.filter(c => !sceneFilter || c.scene === sceneFilter)
-  const distractPool = SYNONYM_CLUSTERS.flatMap(c => c.items)
-
-  if (mode === 'upgrade') {
-    const basicMap = {
-      disaster:'bad accident', erosion:'wearing away', scarce:'hard to find', cultivate:'grow and develop',
-      conserve:'save and protect', endanger:'put in danger', curriculum:'school subjects', evaluate:'judge carefully',
-      hypothesis:'scientific guess', innovate:'make new things', heritage:'traditional culture', nuance:'small difference',
-      unwind:'relax and rest', durable:'lasting a long time', exquisite:'very finely made', nutrient:'healthy food substance',
-      accommodation:'place to live', congestion:'heavy traffic jam', allocate:'give out money', fluctuate:'go up and down',
-      expenditure:'money spent', legislation:'official laws', conflict:'serious disagreement', ancestor:'early family member',
-      mitigate:'make less harmful', foster:'help develop', chronic:'lasting a long time', temperament:'natural character',
-      contemporary:'modern-day', crucial:'very important', fertile:'rich for growing', launch:'start or send up'
+  const questions = poolClusters.map(c => curatedQuestion(c, idx, mode === 'upgrade'))
+  if (mode === 'upgrade') return questions
+  // Exclude the other meanings of this headword and any answers visible
+  // in the sentence. Read the source card, never a list position.
+  const candidates = sceneFilter ? idx.sceneGroups.get(sceneFilter) || [] : deck
+  const seen = new Set(questions.map(q => q.wordObj?.word))
+  let count = 0
+  for (const w of candidates) {
+    if (count >= 24) break
+    if (!w.syn?.length || !w.example || seen.has(w.word)) continue
+    const context = w.example.toLowerCase()
+    const inContext = term => context.includes(term.trim().toLowerCase())
+    const answer = w.syn.find(term => term.trim() && !inContext(term))
+    if (!answer) continue
+    const excluded = new Set([w.word,...w.syn].map(term => term.toLowerCase()))
+    const picks = []
+    for (let j = 0; j < deck.length && picks.length < 3; j++) {
+      const peer = deck[(count * 97 + j) % deck.length]
+      if (peer.pos !== w.pos || !peer.syn?.[0] || excluded.has(peer.word.toLowerCase())) continue
+      const choice = peer.syn[0]
+      if (!choice.trim() || excluded.has(choice.toLowerCase()) || inContext(choice)) continue
+      picks.push(choice)
+      excluded.add(choice.toLowerCase())
+      excluded.add(peer.word.toLowerCase())
     }
-    const questions = []
-    for (const c of poolClusters) {
-      const target = c.items.find(x => x.role.includes('升级') || x.role.includes('7.5') || x.role.includes('王牌')) || c.items[0]
-      const card = idx.byId.get(target.w.toLowerCase()) || idx.byId.get(c.anchor.toLowerCase())
-      const plain = basicMap[c.anchor] || 'common basic expression'
-      const wrongs = distractPool
-        .filter(x => x.w.toLowerCase() !== target.w.toLowerCase() && !c.items.some(m => m.w.toLowerCase() === x.w.toLowerCase()))
-        .filter(x => !target.pos || x.pos === target.pos)
-      const step = Math.max(1, Math.floor(wrongs.length / 4))
-      const picks = [wrongs[0], wrongs[step], wrongs[step * 2]].filter(Boolean).map(x => x.w)
-      if (picks.length < 3) continue
-      questions.push({
-        id: 'up-' + c.id,
-        clusterTitle: c.title,
-        scene: sceneByNumber.get(c.scene),
-        prompt: `将平庸表达 “${plain}” 升级为 Band 7.5+ 地道雅思词`,
-        context: card?.example || `地道搭配：${target.coll}`,
-        hint: target.zh,
-        answer: target.w,
-        options: [target.w, ...picks],
-        explanation: `${target.w}（${target.zh}）· 推荐搭配：${target.coll}。${target.nuance}`,
-        wordObj: card || {word: target.w, zh: target.zh, skill: 'Writing', syn: [c.anchor]}
-      })
-    }
-    return questions
-  }
-
-  // 阅读同义替换识别（含精选词群 + 3,080 全词库例句替换）
-  const questions = []
-  for (const c of poolClusters) {
-    if (c.items.length < 2) continue
-    const a = c.items[0], b = c.items[1]
-    const card = idx.byId.get(a.w.toLowerCase())
-    const wrongs = distractPool
-      .filter(x => !c.items.some(m => m.w.toLowerCase() === x.w.toLowerCase()))
-      .filter(x => !b.pos || x.pos === b.pos)
-    const offset = (c.scene * 3) % Math.max(1, wrongs.length - 6)
-    const picks = [wrongs[offset], wrongs[offset + 2], wrongs[offset + 4]].filter(Boolean).map(x => x.w)
     if (picks.length < 3) continue
     questions.push({
-      id: 'rd-' + c.id,
-      clusterTitle: c.title,
-      scene: sceneByNumber.get(c.scene),
-      prompt: `剑桥阅读同义替换：哪一个词最能替换句中的 “${a.w}”？`,
-      context: card?.example || `The report highlighted how ${a.coll} shapes long-term outcomes.`,
-      hint: `${a.w} · ${a.zh}`,
-      answer: b.w,
-      options: [b.w, ...picks],
-      explanation: `${a.w} ↔ ${b.w}（${b.zh}）· ${b.nuance}`,
-      wordObj: card || {word: a.w, zh: a.zh, skill: 'Reading', syn: [b.w]}
-    })
-  }
-  // 补充同场景词库中的真题句子同义词题，保证题量充沛
-  const extraWords = (sceneFilter ? idx.sceneGroups.get(sceneFilter) || [] : deck).filter(w => w.syn?.length && w.example).slice(0, 24)
-  for (const [i, w] of extraWords.entries()) {
-    const ans = w.syn[0]
-    const peers = deck.filter(v => v.word !== w.word && v.syn?.[0] && v.syn[0].toLowerCase() !== ans.toLowerCase() && v.pos === w.pos)
-    if (peers.length < 3) continue
-    const base = (i * 7) % (peers.length - 3)
-    const picks = [peers[base].syn[0], peers[base + 1].syn[0], peers[base + 2].syn[0]]
-    if (new Set([ans.toLowerCase(), ...picks.map(p => p.toLowerCase())]).size < 4) continue
-    questions.push({
-      id: 'dk-' + w.word,
-      clusterTitle: w.topic,
-      scene: sceneForWord(w, deck),
-      prompt: `在下列真题语境中，“${w.word}” 的最佳同义替换是？`,
-      context: w.example,
-      hint: w.zh,
-      answer: ans,
-      options: [ans, ...picks],
-      explanation: `${w.word}（${w.zh}）↔ ${ans} · 常见搭配：${w.coll}`,
+      id: 'dk-' + w.word, clusterTitle: w.topic, scene: sceneForWord(w, deck),
+      prompt: `句中的 “${w.word}” 最接近哪个意思？`,
+      context: w.example, hint: '留意前后文中的搭配', answer, options: [answer, ...picks],
+      explanation: `${w.word}（${w.zh}）↔ ${answer} · 常见搭配 ${w.coll}`,
       wordObj: w
     })
+    count++
   }
   return questions
 }
@@ -824,20 +861,30 @@ export function renderSynonymHub(root, s, helpers) {
     return [...base, ...extra]
   }
 
+  function logAnswer(card,rating) {
+    drill.saveFailed = false
+    if (!card) drill.extra++
+    else if (helpers.record(card,rating,drill.mode === 'upgrade' ? 'write' : 'read')) drill.saved++
+    else { drill.unsaved++; drill.saveFailed = true }
+  }
+
+  function creditSummary() {
+    const notes = [`已记入学习记录 ${drill.saved} 题`]
+    if (drill.extra) notes.push(`拓展词 ${drill.extra} 题仅本轮练习`)
+    if (drill.unsaved) notes.push(`未保存 ${drill.unsaved} 题`)
+    return `<p class="zj-credit">${notes.join(' · ')}</p>`
+  }
+
   function startDrill(mode, clusterId = '') {
+    const counts = {saved:0, extra:0, unsaved:0}
     if (mode === 'match') {
-      const source = clusterId
-        ? SYNONYM_CLUSTERS.filter(c => c.id === clusterId)
-        : (activeScene ? SYNONYM_CLUSTERS.filter(c => c.scene === activeScene) : SYNONYM_CLUSTERS)
-      const pairs = shuffleLocal(source.flatMap(c => c.items.length >= 2 ? [[c.items[0], c.items[1], c.title]] : [])).slice(0, 4)
-      if (pairs.length < 2) { helpers.toast('当前筛选词群不足，已切换全库速配'); return helpers.playMatch() }
+      const selected = SYNONYM_CLUSTERS.filter(c => !activeScene || c.scene === activeScene)
+      const more = selected.length < 4 ? shuffleLocal(SYNONYM_CLUSTERS.filter(c => c.scene !== activeScene)) : []
+      const pairs = [...shuffleLocal(selected),...more].slice(0,4).map(c => curatedQuestion(c, idx, true))
       drill = {
-        mode: 'match',
-        pairs,
+        ...counts, mode, pairs, mixed: !!more.length,
         rightOrder: shuffleLocal(pairs.map((_, i) => i)),
-        picked: null,
-        done: new Set(),
-        misses: 0
+        picked: null, done: new Set(), misses: 0
       }
       return draw()
     }
@@ -850,7 +897,7 @@ export function renderSynonymHub(root, s, helpers) {
     }
     if (!pool.length) { helpers.toast('暂无匹配题目，已切换全部场景'); pool = shuffleLocal(buildSynonymDrills(mode, deck, 0)).slice(0, 8) }
     drill = {
-      mode,
+      ...counts, mode,
       list: pool.map(q => ({...q, options: shuffleLocal(q.options)})),
       i: 0,
       chosen: null,
@@ -866,6 +913,7 @@ export function renderSynonymHub(root, s, helpers) {
           <div class="zj-badge-big">${icon('link', 28)}</div>
           <h1>同义速配完成</h1>
           <p>配对 ${drill.pairs.length} 组高频替换 · ${drill.misses ? '失误 ' + drill.misses + ' 次' : '零失误满贯'}</p>
+          ${creditSummary()}
           <div class="actions center">
             <button type="button" class="btn light" data-zj="exit-drill">返回词群馆</button>
             <button type="button" class="btn" data-zj="drill:match">再来一组 ${icon('right', 16)}</button>
@@ -874,22 +922,22 @@ export function renderSynonymHub(root, s, helpers) {
       }
       const leftCol = drill.pairs.map((p, i) => {
         const on = drill.picked?.[0] === 'L' && drill.picked[1] === i
-        return `<button type="button" class="answer zj-pair ${on ? 'chosen' : ''}" data-zj="pair:L:${i}" data-preview-word="${esc(p[0].w)}" ${drill.done.has(i) ? 'disabled' : ''}>
-          <b lang="en">${esc(p[0].w)}</b><small>${esc(p[0].pos || '')}</small>
+        return `<button type="button" class="answer zj-pair ${on ? 'chosen' : ''}" data-zj="pair:L:${i}" ${drill.done.has(i) ? 'disabled' : ''}>
+          <b lang="en">${esc(p.answer)}</b><small>${esc(idx.glossary.get(p.answer).pos)}${p.wordObj ? '' : ' · 拓展词'}</small>
         </button>`
       }).join('')
       const rightCol = drill.rightOrder.map(i => {
         const p = drill.pairs[i]
         const on = drill.picked?.[0] === 'R' && drill.picked[1] === i
-        return `<button type="button" class="answer zj-pair ${on ? 'chosen' : ''}" data-zj="pair:R:${i}" data-preview-word="${esc(p[1].w)}" ${drill.done.has(i) ? 'disabled' : ''}>
-          <b lang="en">${esc(p[1].w)}</b><small>${esc(p[2])}</small>
+        return `<button type="button" class="answer zj-pair ${on ? 'chosen' : ''}" data-zj="pair:R:${i}" ${drill.done.has(i) ? 'disabled' : ''}>
+          <b lang="en">${esc(definitions.get(p.answer))}</b>
         </button>`
       }).join('')
       return `<section class="study zj-drill">
         <div class="row"><button type="button" class="tool" data-zj="exit-drill" aria-label="返回">${icon('back', 18)}</button><b>同义词群速配</b><span>${drill.done.size} / ${drill.pairs.length}</span></div>
         <div class="track"><div style="width:${drill.done.size * 100 / drill.pairs.length}%"></div></div>
         <div class="box quiz">
-          <p class="zj-sub">左右各点选一项配成同义替换（鼠标悬浮可预览词义）</p>
+          <p class="zj-sub">将左侧单词与右侧英文释义配对。拓展词不计入学习记录。${drill.mixed ? '本场景不足四组，已补充其他场景。' : ''}</p>
           <div class="columns"><div>${leftCol}</div><div>${rightCol}</div></div>
         </div>
       </section>`
@@ -899,7 +947,8 @@ export function renderSynonymHub(root, s, helpers) {
       return `<section class="box finish zj-finish">
         <div class="zj-badge-big">${icon('spark', 28)}</div>
         <h1>${drill.mode === 'upgrade' ? '写作升级特训完成' : '阅读替换特训完成'}</h1>
-        <p>答对 ${drill.rightCount} / ${drill.list.length} 题 · 已同步至学习记录</p>
+        <p>答对 ${drill.rightCount} / ${drill.list.length} 题</p>
+        ${creditSummary()}
         <div class="actions center">
           <button type="button" class="btn light" data-zj="exit-drill">返回词群馆</button>
           <button type="button" class="btn" data-zj="drill:${drill.mode}">继续下一组 ${icon('right', 16)}</button>
@@ -911,7 +960,7 @@ export function renderSynonymHub(root, s, helpers) {
     return `<section class="study zj-drill">
       <div class="row">
         <button type="button" class="tool" data-zj="exit-drill" aria-label="返回">${icon('back', 18)}</button>
-        <b>${drill.mode === 'upgrade' ? '写作平替升级' : '真题同义替换'}</b>
+        <b>${drill.mode === 'upgrade' ? '写作平替升级' : '阅读同义替换'}</b>
         <span>${drill.i + 1} / ${drill.list.length}</span>
       </div>
       <div class="track"><div style="width:${(drill.i + (answered ? 1 : 0)) * 100 / drill.list.length}%"></div></div>
@@ -919,6 +968,7 @@ export function renderSynonymHub(root, s, helpers) {
         <div class="zj-q-tags">
           <span class="zj-pill">${esc(q.scene?.code || '场景')} · ${esc(q.scene?.title || q.clusterTitle)}</span>
           <span class="zj-pill soft">${esc(q.clusterTitle)}</span>
+          ${q.wordObj ? '' : '<span class="zj-pill">拓展词 · 不计入学习记录</span>'}
         </div>
         <h2>${esc(q.prompt)}</h2>
         <p class="zj-q-ctx" lang="en">${esc(q.context)}</p>
@@ -927,19 +977,21 @@ export function renderSynonymHub(root, s, helpers) {
             const isRight = opt === q.answer
             const isPicked = drill.chosen === opt
             const cls = answered ? (isRight ? 'right-ans' : isPicked ? 'wrong-ans' : '') : ''
-            return `<button type="button" class="answer ${cls}" data-zj="pick:${idxOpt}" data-preview-word="${esc(opt)}" ${answered ? 'disabled' : ''}><span lang="en">${esc(opt)}</span></button>`
+            return `<button type="button" class="answer ${cls}" data-zj="pick:${idxOpt}" ${answered ? 'disabled' : ''}><span lang="en">${esc(opt)}</span></button>`
           }).join('')}
         </div>
         ${answered ? `<div class="zj-explain ${drill.chosen === q.answer ? 'ok' : 'bad'}">
-          <b>${drill.chosen === q.answer ? '✓ 命中同义替换' : '✕ 最佳替换：' + esc(q.answer)}</b>
+          <b>${drill.chosen === q.answer ? '✓ 命中同义替换' : '✕ 参考答案　' + esc(q.answer)}</b>
           <p>${esc(q.explanation)}</p>
+          ${drill.saveFailed ? '<p role="status">本题未保存，请先检查本地存储。</p>' : ''}
           <button type="button" class="btn" data-zj="next-q">下一题 ${icon('right', 16)}</button>
-        </div>` : `<small class="zj-hover-tip">提示：${esc(q.hint)}（选项碰一碰可速览词义）</small>`}
+        </div>` : `<small class="zj-hover-tip">${esc(q.hint)}</small>`}
       </article>
     </section>`
   }
 
   function draw() {
+    if (controller.signal.aborted) return
     if (drill) {
       root.innerHTML = drawDrill()
       return
@@ -960,15 +1012,15 @@ export function renderSynonymHub(root, s, helpers) {
           </div>
         </div>
         <div class="zj-modes">
-          <button type="button" class="zj-mode-card mint" data-zj="drill:reading" data-tip="提取剑桥阅读真题语境，训练一眼锁定同义替换词的能力">
+          <button type="button" class="zj-mode-card mint" data-zj="drill:reading" data-tip="结合场景例句辨认近义表达">
             <i class="tile mint">${icon('book', 20)}</i>
-            <div><b>阅读替换快选</b><small>真题原句 · 4 选 1</small></div>
+            <div><b>阅读替换快选</b><small>语境辨义 · 4 选 1</small></div>
           </button>
-          <button type="button" class="zj-mode-card violet" data-zj="drill:upgrade" data-tip="把 important / reduce / cause 等基础词升级为 Band 7.5+ 书面词">
+          <button type="button" class="zj-mode-card violet" data-zj="drill:upgrade" data-tip="读英文释义，选出适合这句话的书面表达">
             <i class="tile violet">${icon('spark', 20)}</i>
-            <div><b>写作平替升级</b><small>告别平庸词 · 7.5+</small></div>
+            <div><b>写作平替升级</b><small>英文释义 · 选词填空</small></div>
           </button>
-          <button type="button" class="zj-mode-card sky" data-zj="drill:match" data-tip="4 组同义词左右快速连线，强化瞬时反应速度">
+          <button type="button" class="zj-mode-card sky" data-zj="drill:match" data-tip="将四个单词与各自的英文释义配对">
             <i class="tile sky">${icon('link', 20)}</i>
             <div><b>同义词群速配</b><small>左右连线 · 练反应</small></div>
           </button>
@@ -1057,9 +1109,7 @@ export function renderSynonymHub(root, s, helpers) {
       drill.chosen = picked
       const ok = picked === q.answer
       if (ok) drill.rightCount++
-      if (q.wordObj && idx.byId.has(q.wordObj.word.toLowerCase())) {
-        helpers.record(idx.byId.get(q.wordObj.word.toLowerCase()), ok ? 1 : 3, drill.mode === 'upgrade' ? 'write' : 'read')
-      }
+      logAnswer(q.wordObj, ok ? 1 : 3)
       draw()
       return
     }
@@ -1081,11 +1131,10 @@ export function renderSynonymHub(root, s, helpers) {
       drill.picked = null
       if (ok) {
         drill.done.add(index)
-        const wObj = idx.byId.get(drill.pairs[index][0].w.toLowerCase())
-        if (wObj) helpers.record(wObj, 1, 'read')
+        logAnswer(drill.pairs[index].wordObj, 1)
       } else {
         drill.misses++
-        helpers.toast('这组意思不同，碰一碰单词可以先看释义')
+        helpers.toast('这组意思不同，请再读一遍释义')
       }
       draw()
     }

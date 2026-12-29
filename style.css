@@ -288,6 +288,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
 main:has(>.recall){margin-block:8px}
 .recall.study{margin:0 auto;max-width:860px;padding:0}
 .recall>.row{margin-bottom:4px}
+.resume-slot{margin:6px 14px 0 0}
 .recall .keys{margin-right:14px;padding:8px 0}
 #gradeKeys label{flex:1}
 #gradeKeys select{display:block;width:100%;padding:10px;border-radius:8px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
@@ -321,7 +322,8 @@ main:has(>.recall){margin-block:8px}
   body:has(.recall) #top :is(.brand,.tools){display:none}
   body:has(.recall) #top nav{position:static;width:100%}
   main:has(>.recall){margin-bottom:4px}
-  .recall .keys,.recall kbd{display:none}
+  .recall [data-do="grade-keys"],.recall kbd{display:none}
+  .recall .keys{padding:8px;margin-right:4px}
   .recall .flash{padding:12px}
   .recall .detail{font-size:14px;gap:8px 12px}
   .recall .actions{flex-wrap:wrap}

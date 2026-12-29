@@ -2,6 +2,7 @@
 from pathlib import Path
 import json,sys
 from playwright.sync_api import sync_playwright,expect
+from ui import accept_guide
 
 url=sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:4397/'
 root=Path(__file__).resolve().parents[1]
@@ -44,6 +45,7 @@ with sync_playwright() as pw:
     p.fill('#customGoal input','1')
     p.click('#customGoal button')
     click('start')
+    accept_guide(p)
     click('flip')
     click('rate:1')
     expect(p.locator('.grades')).to_have_count(0)
@@ -86,7 +88,7 @@ with sync_playwright() as pw:
     click('confirm-import')
     expect(p.locator('#popup')).not_to_be_visible()
     p.reload()
-    expect(p.locator('.hero')).to_be_visible()
+    expect(p.locator('.c-hero')).to_be_visible()
     assert data()==before
     assert p.evaluate("localStorage.getItem('ain.coach.draft2')")==backup['writing']['draft2']
     click('theme')
@@ -96,6 +98,7 @@ with sync_playwright() as pw:
     assert data()['trail']['run']['i']==1
     click('home')
     click('resume')
+    accept_guide(p)
     expect(p.locator('.flash h1')).to_have_text('habitat')
     assert len(data()['history'])==2
     b.close()

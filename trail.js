@@ -1,6 +1,15 @@
 import {words} from './words.js'
 
 const vocabulary=new Set(words.map(w=>w.word.toLowerCase()))
+// These five IDs were removed from the built-in deck. Never apply fuzzy
+// matching to a backup, or a misspelling could silently replace another card.
+const retired=new Map([
+  ['enroll','enrol'],['fiber','fibre'],['skeptical','sceptical'],
+  ['favorable','favourable'],['facility','facilities']
+])
+export const builtInId=key=>retired.get(key)??key
+const distinctIds=keys=>[...new Set(keys.map(builtInId))]
+
 export const freshTrail=()=>({mode:'challenge',quantity:25,timed:false,skipped:false,results:{},run:null})
 
 // Keep the original question seed through multiple retries. The local index
@@ -30,7 +39,7 @@ export function restoreTrail(value){
   if(value==null)return result
   const check=ok=>{if(!ok)throw Error('挑战进度损坏，请检查备份')}
   const number=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
-  const list=(a,max)=>Array.isArray(a)&&a.length<=max&&a.every(k=>vocabulary.has(k))&&new Set(a).size===a.length
+  const list=(a,max)=>Array.isArray(a)&&a.length<=max&&a.every(k=>vocabulary.has(builtInId(k)))&&new Set(a).size===a.length
   const text=x=>typeof x==='string'&&x.length<=800
   const {mode,quantity,timed,skipped,results,run}=value
   check(['free','challenge'].includes(mode)&&[15,25,40].includes(quantity))
@@ -40,7 +49,7 @@ export function restoreTrail(value){
     check(/^(?:[1-9]|1\d|20)-[1-5]$/.test(key)&&r)
     const {stars,percent,passed,attempts,misses}=r
     check(number(stars,0,3)&&Number.isFinite(percent)&&percent>=0&&percent<=100&&typeof passed==='boolean'&&number(attempts,1,1e8)&&list(misses,200))
-    result.results[key]={stars,percent,passed,attempts,misses}
+    result.results[key]={stars,percent,passed,attempts,misses:distinctIds(misses)}
   }
   if(run!=null){
     const {chapter,level,kind,ids,i,total,misses,typed,answer,deadline}=run
@@ -54,8 +63,17 @@ export function restoreTrail(value){
     }
     check(text(typed)&&Number.isSafeInteger(deadline)&&deadline>=0)
     check(answer===null||answer&&text(answer.input)&&typeof answer.timeout==='boolean'&&typeof answer.correct==='boolean')
-    result.run={chapter,level,kind,ids,i,total,misses,typed,deadline,answer:answer&&{input:answer.input,timeout:answer.timeout,correct:answer.correct}}
-    if(run.positions)result.run.positions=run.positions.slice()
+    // Validate the original queue before folding spelling pairs. Prefer the
+    // open question, otherwise the first occurrence. Preserve retry positions.
+    const keys=ids.map(builtInId)
+    const keep=keys.map((k,n)=>n).filter(n=>keys[n]===keys[i]?n===i:keys.indexOf(keys[n])===n)
+    const next=keep.map(n=>keys[n]), index=keep.indexOf(i)
+    const answered=new Set(next.slice(0,index))
+    const retry=run.positions||total>ids.length
+    result.run={chapter,level,kind,ids:next,i:index,total:retry?total:next.length,
+      misses:distinctIds(misses).filter(k=>answered.has(k)),typed,deadline,
+      answer:answer&&{input:answer.input,timeout:answer.timeout,correct:answer.correct}}
+    if(run.positions)result.run.positions=keep.map(n=>run.positions[n])
   }
   return result
 }

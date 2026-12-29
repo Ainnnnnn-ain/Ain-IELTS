@@ -1,3 +1,4 @@
+import {builtInId} from './trail.js'
 import {freshExtras,restoreExtras} from './continuity.js'
 import {normalizePlan} from './plan.js'
 export function day(offset=0,now=new Date()){
@@ -126,6 +127,51 @@ export function parseBook(text,name='words.txt',stored=false){
   if(!out.size)throw Error('未找到有效的英文单词和中文释义，请核对格式')
   return [...out.values()]
 }
+// All entry points (startup, preview, import and undo) share this migration.
+// A personal book can legitimately introduce a retired spelling as its own ID.
+function mergeSpellings(s,check){
+  const personal=new Set(s.books.flatMap(b=>b.words.map(id)))
+  const key=k=>personal.has(k)?k:builtInId(k)
+  const unique=keys=>[...new Set(keys.map(key))]
+  for(const [old,card] of Object.entries(s.cards)){
+    const k=key(old)
+    if(k===old)continue
+    const other=s.cards[k]
+    // Use the latest review. On the same day prefer the earlier due date.
+    const chosen=!other||card.last>other.last||(card.last===other.last&&card.due<other.due)?card:other
+    s.cards[k]={...chosen,mastered:!!(card.mastered||other?.mastered)}
+    delete s.cards[old]
+  }
+  for(const [old,count] of Object.entries(s.errors)){
+    const k=key(old)
+    if(k===old)continue
+    const sum=(s.errors[k]||0)+count
+    check(Number.isSafeInteger(sum))
+    s.errors[k]=sum
+    delete s.errors[old]
+  }
+  for(const [old,at] of Object.entries(s.retests)){
+    const k=key(old)
+    if(k===old)continue
+    s.retests[k]=Math.min(s.retests[k]??at,at)
+    delete s.retests[old]
+  }
+  for(const e of s.history)e.word=key(e.word)
+  for(const d of Object.values(s.daily)){
+    d.list=unique(d.list)
+    d.newWords=unique(d.newWords)
+  }
+  for(const day of Object.keys(s.wrongDays))s.wrongDays[day]=unique(s.wrongDays[day])
+  s.bookmarks=unique(s.bookmarks)
+  if(s.spread)s.spread.words=unique(s.spread.words)
+  for(const r of Object.values(s.runs)){
+    // Requeued cards and practice answers use positional indexes.
+    r.ids=r.ids.map(key)
+    if(r.reviews)r.reviews=unique(r.reviews)
+    if(r.fuzzy)r.fuzzy=unique(r.fuzzy)
+  }
+}
+
 export function restore(obj){
   if(!obj||![1,2,3].includes(obj.version)||!Array.isArray(obj.books)||!Number.isInteger(obj.goal)||obj.goal<1||obj.goal>100||!Number.isSafeInteger(obj.xp)||obj.xp<0)throw Error('备份版本或格式不正确')
   const result=initial()
@@ -181,5 +227,6 @@ export function restore(obj){
     return {name:clean(b.name),words}
   })
   Object.assign(result,restoreExtras(obj,safeWord,date))
+  mergeSpellings(result,check)
   return result
 }

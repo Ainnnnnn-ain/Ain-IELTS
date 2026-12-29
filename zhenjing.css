@@ -4,7 +4,9 @@
 #hoverCard {
   position: fixed;
   z-index: 60;
-  width: min(312px, calc(100vw - 24px));
+  --hover-width: min(312px, calc(100vw - 24px));
+  width: var(--hover-width);
+  left: clamp(12px, var(--hover-left, 12px), calc(100vw - var(--hover-width) - 12px));
   background: var(--card);
   color: var(--ink);
   border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));

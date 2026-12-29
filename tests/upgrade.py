@@ -15,6 +15,7 @@ from threading import Thread
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
+from ui import accept_guide
 
 ROOT = Path(__file__).resolve().parents[1]
 V5 = '20c86985d9af3248ab9a53e46e8db62463011d54'
@@ -166,6 +167,7 @@ def offline_reload(page, base):
 def study_monday(page, base, old):
     offline_reload(page, base)
     click(page, 'start')
+    accept_guide(page)
     expect(page.locator('.flash h1')).to_have_text('habitat')
     migrated = state(page)
     assert migrated['version'] == 3
@@ -244,6 +246,7 @@ def upgrade_last_release(browser, previous, current, failures, version):
         page.context.set_offline(True)
     offline_reload(page,base)
     click(page,'resume')
+    accept_guide(page)
     expect(page.locator('.flash h1')).to_have_text('species')
     click(page,'flip')
     migrated=state(page)

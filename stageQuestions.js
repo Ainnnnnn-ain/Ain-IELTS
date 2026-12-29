@@ -1,6 +1,6 @@
 // Stable prompts and option positions allow a saved challenge to resume.
 const variants = {
-  enrol:'enroll', fibre:'fiber', dialogue:'dialog', rumour:'rumor', harbour:'harbor',
+  enrol:'enroll', fibre:'fiber', sceptical:'skeptical', dialogue:'dialog', rumour:'rumor', harbour:'harbor',
   tumour:'tumor', endeavour:'endeavor', enrolment:'enrollment', defence:'defense',
   theatre:'theater', flavour:'flavor', odour:'odor', licence:'license', catalogue:'catalog',
   monologue:'monolog', tyre:'tire', labour:'labor', honour:'honor', humour:'humor',

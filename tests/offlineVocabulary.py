@@ -1,5 +1,6 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
+from ui import accept_guide
 import re,sys
 root=Path(__file__).resolve().parents[1]
 out=Path(sys.argv[2]) if len(sys.argv)==3 and sys.argv[1]=='--shots' else None
@@ -19,7 +20,9 @@ with sync_playwright() as pw:
         p.wait_for_timeout(250)
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
         if out:p.screenshot(path=out/(name+'.jpg'),quality=93)
-    click('start');click('flip');snap('card')
+    click('start')
+    accept_guide(p)
+    click('flip');snap('card')
     click('map');click('free','j');click('stage:3','j')
     p.set_viewport_size({'width':1360,'height':920})
     p.evaluate('scrollTo(0,0)')

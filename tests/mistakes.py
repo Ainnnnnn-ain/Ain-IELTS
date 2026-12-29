@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import sys
 
 from playwright.sync_api import expect, sync_playwright
+from ui import accept_guide
 
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:4397/'
@@ -14,7 +15,7 @@ def state(page):
 
 
 def tap(page, action):
-    page.locator(f'[data-do="{action}"]').first.tap()
+    page.locator(f'[data-do="{action}"]:visible').first.tap()
 
 
 def layout(page):
@@ -38,10 +39,10 @@ def empty_and_single(page):
     expect(page.locator(DIALOG + ' .in-stats dd')).to_have_text(['0'] * 4)
     layout(page)
     dismiss(page)
+    tap(page, 'errors')
     tap(page, 'daily-errors')
     expect(page.locator(DIALOG + ' .in-empty')).to_contain_text('还没有错词')
     dismiss(page)
-    tap(page, 'errors')
     tap(page, 'repeated')
     expect(page.locator(DIALOG + ' .in-empty')).to_be_visible()
     dismiss(page)
@@ -49,6 +50,7 @@ def empty_and_single(page):
 
     # Create the first miss from the live card, then make both audio APIs unavailable.
     tap(page, 'start')
+    accept_guide(page, touch=True)
     expect(page.locator('.flash h1')).to_have_text('sustain')
     page.keyboard.press('Space')
     original = page.locator('.context').inner_text()
@@ -59,6 +61,7 @@ def empty_and_single(page):
         for (const prop of ['AudioContext','webkitAudioContext'])
             Object.defineProperty(window, prop, {value: undefined, configurable: true})
     }""")
+    tap(page, 'errors')
     tap(page, 'daily-errors')
     expect(page.locator(DIALOG + ' input:checked')).to_have_count(1)
     page.locator(DIALOG + ' [data-practice=listen]').tap()
@@ -99,12 +102,12 @@ def delayed_retest(page, original):
     expect(card.locator('[data-retest]')).to_be_hidden()
     dismiss(page)
     page.reload()
-    expect(page.locator('.hero')).to_be_visible()
+    expect(page.locator('.c-hero')).to_be_visible()
     assert state(page)['retests'] == {'sustain': due}
     page.clock.fast_forward(due - page.evaluate('Date.now()') - 15000)
     expect(page.locator('[data-do=repeated]')).to_have_count(0)
     page.clock.fast_forward(due - page.evaluate('Date.now()') + 1000)
-    expect(page.locator('[data-do=repeated]')).to_contain_text('到期回测 1 词')
+    expect(page.locator('[data-do=repeated]')).to_have_text('回测 1')
     tap(page, 'repeated')
     card.locator('[data-retest]').tap()
     expect(page.locator('.quiz h2')).to_have_text('sustain')
@@ -114,7 +117,7 @@ def delayed_retest(page, original):
     tap(page, 'next')
     expect(page.locator('.finish p')).to_contain_text('1 / 1')
     page.reload()
-    expect(page.locator('.hero')).to_be_visible()
+    expect(page.locator('.c-hero')).to_be_visible()
     expect(page.locator('[data-do=repeated]')).to_have_count(0)
     saved = state(page)
     assert saved['retests'] == {} and saved['errors'] == {}
@@ -141,11 +144,12 @@ def seed(page):
         return words.slice(0,6).map(({word,zh})=>({word,zh}))
     }""")
     page.reload()
-    expect(page.locator('.hero')).to_be_visible()
+    expect(page.locator('.c-hero')).to_be_visible()
     return words
 
 
 def practice(page, words, kind):
+    tap(page, 'errors')
     tap(page, 'daily-errors')
     choices = page.locator(DIALOG + ' .in-choices')
     expect(choices.locator('b')).to_have_text([w['word'] for w in words])

@@ -1,6 +1,7 @@
 """Run with Python + Playwright Chromium after npm start. No external API calls."""
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
+from ui import accept_guide
 import json, sys, tempfile
 from datetime import date, timedelta
 base = sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:4173/'
@@ -13,9 +14,9 @@ def see(page):
     page.add_init_script("window.plays = [];window.addEventListener('ainplay',e=>plays.push(e.detail))")
     page.on('dialog',lambda d:d.accept())
 def do(action):
-    page.locator('[data-do="'+action+'"]').first.click()
+    page.locator('[data-do="'+action+'"]:visible').first.click()
 def ac(action):
-    page.locator('[data-ac="'+action+'"]').first.click()
+    page.locator('[data-ac="'+action+'"]:visible').first.click()
 def state():
     return page.evaluate("JSON.parse(localStorage.getItem('ain.study.1'))")
 def width():
@@ -24,14 +25,52 @@ def grade(n=1):
     page.keyboard.press('Space')
     page.keyboard.press(str(n))
     page.locator('.grade').first.wait_for(state='detached')
+def shortcuts():
+    page.clock.set_fixed_time('2026-12-28T09:00:00+08:00')
+    page.goto(base,wait_until='networkidle')
+    page.locator('.c-cta-row [data-do=start]').click()
+    accept_guide(page)
+    for key in ('Space','a','d'):
+        page.keyboard.press('Space')
+        expect(page.locator('.grade kbd')).to_have_text(['空格','A','D'])
+        page.keyboard.press(key)
+        expect(page.locator('.grade')).to_have_count(0)
+    assert [(h['word'],h['rating']) for h in state()['history']]==[
+        ('sustain',1),('habitat',2),('species',3)]
+    do('grade-keys')
+    keys=page.locator('#gradeKeys select')
+    keys.first.select_option('a')
+    page.locator('#gradeKeys button.btn').click()
+    expect(page.locator('#gradeKeys [role=alert]')).to_have_text('三个快捷键不能重复')
+    for index,key in enumerate('jkl'):
+        keys.nth(index).select_option(key)
+    page.locator('#gradeKeys button.btn').click()
+    expect(page.locator('#popup')).to_be_hidden()
+    page.clock.set_fixed_time('2026-12-29T09:00:00+08:00')
+    page.reload(wait_until='networkidle')
+    do('review')
+    expect(page.locator('#popup')).to_be_hidden()
+    for i,key in enumerate('jkl',1):
+        page.keyboard.press('Space')
+        expect(page.locator('.grade kbd')).to_have_text(['J','K','L'])
+        page.keyboard.press(str(i))
+        expect(page.locator('.grade')).to_have_count(3)
+        page.keyboard.press(key)
+        expect(page.locator('.grade')).to_have_count(0)
+    saved=state()
+    assert [h['rating'] for h in saved['history']]==[1,2,3,1,2,3]
+    assert saved['daily']['2026-12-29']['newWords']==[]
+    print('PASS default shortcuts, duplicate prevention and custom review keys across reload')
+
 with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     browser=p.chromium.launch(args=['--no-sandbox'])
     page=browser.new_page()
     see(page)
     page.goto(base,wait_until='networkidle')
     print('shell',page.title())
-    page.locator('.hero').wait_for()
-    assert page.locator('.sp-stats dd').all_text_contents()==['3080','0','0','3080']
+    page.locator('.c-hero').wait_for()
+    page.locator('.c-plan-strip').hover()
+    expect(page.locator('#hoverCard:visible')).to_have_text('总词库 3080 词 · 已掌握 0 词 · 待复习 0 词 · 剩余未学 3080 词')
     do('plan')
     exam=(date.fromisoformat(page.locator('input[name=examDate]').get_attribute('min'))+timedelta(days=60)).isoformat()
     page.select_option('.sp-fields [name=score]','7.5')
@@ -41,7 +80,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     page.check('.sp-check input')
     page.click('.sp-save [type=submit]')
     assert state()['goal']==52 and state()['plan']['score']==7.5
-    assert '60 天' in page.locator('.sp-goal').inner_text()
+    assert '60 天' in page.locator('.c-plan-badge').inner_text()
     do('goal')
     page.fill('#customGoal input','101')
     page.click('#customGoal button')
@@ -60,6 +99,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     do('home')
     print('PASS countdown, plan, custom and preset goals, chapter navigation')
     do('start')
+    accept_guide(page)
     assert page.locator('.flash h1').inner_text()=='sustain'
     for j,act in enumerate(['sound:GB','sound:US','slow']):
         do(act)
@@ -70,7 +110,8 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     do('sentence')
     page.wait_for_function('plays.length===4')
     assert page.locator('.grade').count()==3
-    assert '预计' in page.locator('.study').inner_text()
+    do('srs-help')
+    accept_guide(page)
     do('synonym:0')
     assert '维持' in page.locator('.related').inner_text()
     do('saveword:0')
@@ -93,8 +134,10 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     assert state()['xp']==300 and not state()['errors']
     do('map');do('classic');do('unit:0')
     do('flip')
-    assert '1 天后' in page.locator('[data-do="rate:1"]').inner_text()
-    do('rate:3');do('home');do('unit:1')
+    assert page.locator('[data-do="rate:1"] b').inner_text()=='认识'
+    card=state()['cards']['sustain']
+    assert card['interval']==1 and date.fromisoformat(card['due'])-date.fromisoformat(card['last'])==timedelta(days=1)
+    do('rate:3');do('home');do('classic');do('unit:1')
     assert '住宿与预订' in page.locator('main').inner_text()
     do('home');do('start')
     assert '到期与错词回顾' in page.locator('main').inner_text()
@@ -111,7 +154,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     before=page.evaluate('plays.length');do('sound:GB')
     page.wait_for_function('n=>plays.length>n',arg=before)
     print('PASS lock, audio, flip, retry, today, unlock permanence, SM-2')
-    do('games')
+    do('home')
     for kind in ['pair','syn']:
         do('play:'+kind)
         do('a:0');do('b:1')
@@ -181,7 +224,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     assert page.locator('html').get_attribute('data-theme')=='dark'
     for w in [320,360,390,430,600,768,841,960,1024,1280,1440]:
         page.set_viewport_size({'width':w,'height':810})
-        for action in ['home','start','flip','map','games','play:pair','library','speaking','writing','generate']:
+        for action in ['home','start','flip','map','home','play:pair','games','library','speaking','writing','generate']:
             do(action);width()
         do('api');width();ac('close')
         do('home');do('plan');width()
@@ -197,6 +240,10 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     page.wait_for_function('plays.length>0')
     print('PASS offline reload and pronunciation')
     page.close()
+    page=browser.new_page(timezone_id='Asia/Shanghai')
+    see(page)
+    shortcuts()
+    page.close()
     page=browser.new_page(viewport={'width':360,'height':760})
     see(page)
     page.goto(base,wait_until='networkidle')
@@ -211,7 +258,8 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
             'cards':{w:dict(last=past,due=future,interval=2,reps=1,ease=2.5,rating=4) for w in original}}
     page.evaluate("(x)=>localStorage.setItem('ain.study.1',JSON.stringify(x))",legacy)
     page.reload(wait_until='networkidle')
-    do('unit:1')
+    do('classic');do('unit:1')
+    accept_guide(page)
     assert page.locator('.flash h1').inner_text()=='accommodation'
     grade()
     assert state()['unlocked']>=1 and state()['version']==3 and state()['xp']==140
@@ -228,22 +276,28 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
         partial['cards'][w].update(due=key,priority=i,rating=i+1)
     page.evaluate("(x)=>localStorage.setItem('ain.study.1',JSON.stringify(x))",partial)
     page.reload(wait_until='networkidle')
-    assert page.locator('.daily strong').inner_text()=='99'
+    assert page.locator('.c-ring-num strong').inner_text()=='99'
     do('start')
     assert page.locator('.flash h1').inner_text()=='habitat'
     grade()
     assert page.locator('.flash h1').inner_text()=='sustain'
     assert state()['daily'][key]['done'] and state()['xp']==1150
     do('home');width()
-    assert page.locator('.target [role=progressbar]').get_attribute('aria-valuenow')=='100'
-    assert page.locator('.streak strong').inner_text()=='2'
+    expect(page.get_by_role('progressbar',name='今日打卡进度')).to_have_attribute('aria-valuenow','100')
+    assert page.locator('.c-ring-pct').inner_text()=='100%'
+    assert page.locator('.c-ring-num strong').inner_text()=='100'
+    assert '连续 2 天' in page.locator('.c-streak-pill').inner_text()
     print('PASS v1 progress, next-day priority, 100-word check-in, XP and streak')
     page.close()
     page=browser.new_page(viewport={'width':390,'height':840})
     see(page)
     page.context.set_offline(True)
     page.goto((root/'preview.html').as_uri(),wait_until='load')
-    do('start');do('sound:US')
+    do('start')
+    accept_guide(page)
+    do('srs-help')
+    accept_guide(page)
+    do('sound:US')
     page.wait_for_function('plays.length>0')
     grade()
     assert state()['xp']==10

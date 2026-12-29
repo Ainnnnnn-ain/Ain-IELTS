@@ -30,22 +30,9 @@ function warnStorage(){
   warning.innerHTML=damaged?'读取失败，已保护原始存档。可到词库恢复备份。'+button('raw','下载原始存档','chip')+button('export','导出当前进度','chip'):
     '进度只保留在本页，暂时不要刷新。请先导出备份，再清理空间或重试。'+button('export','导出备份','chip')+button('retry-save','重试保存','chip')
 }
-const legacyWordAliases={enroll:'enrol',fiber:'fibre',skeptical:'sceptical',favorable:'favourable',facility:'facilities'}
-function migrateLegacyAliases(state){
-  if(!state||typeof state!=='object')return
-  for(const [oldK,newK] of Object.entries(legacyWordAliases)){
-    if(state.cards?.[oldK]&&!state.cards[newK])state.cards[newK]=state.cards[oldK]
-    delete state.cards?.[oldK]
-    if(state.errors?.[oldK]){state.errors[newK]=(state.errors[newK]||0)+state.errors[oldK];delete state.errors[oldK]}
-  }
-  for(const r of Object.values(state.runs||{})){
-    if(Array.isArray(r?.ids))r.ids=r.ids.map(k=>legacyWordAliases[k]||k)
-  }
-}
 function adopt(raw){
   const obj=raw===null?null:JSON.parse(raw)
   s=raw===null?initial():restore(obj)
-  migrateLegacyAliases(s)
   keepProgress(obj?.version===1)
   baseline=raw
   syncWeakness(s)
@@ -187,7 +174,7 @@ function go(next='home',options={}){
     dispose=renderSynonymHub(main,s,{
       deck,toast,
       speak:term=>ctx().speak(term,s.accent),
-      record:(w,r,m)=>{record(w,r,m);persist()},
+      record:(w,r,m)=>{if(!fresh(true))return false;record(w,r,m);return persist()},
       startWords:(arr,title)=>start(arr,title),
       playMatch:()=>play('syn'),
       initialScene:options.scene||0
@@ -215,6 +202,7 @@ function home(){
   const delayed=Object.values(s.retests).filter(t=>t<=Date.now()).length
   const titles={main:'经典词卡',cards:'词卡',practice:'练习',short:'10 分钟'}
   const slot=s.lastRun,r=s.runs[slot]
+  const resumeLabel=slot==='short'?'续刷 10 分钟':slot==='practice'?'继续练习':'继续背词'
   const hint=r?titles[slot]+' · '+(r.i+1)+' / '+r.ids.length+(slot==='practice'?' 题':' · '+r.ids[r.i]):''
   const overdue=reviewQueue(s.cards,allDeck).some(w=>s.cards[id(w)].due<day())
   const scene=sceneForWord(a[0],allDeck)
@@ -253,13 +241,16 @@ function home(){
         </div>
         <div>
           <div class="c-cta-row">
-            ${r?button('resume','继续背词'+icon('right',19),'btn cta'):button('start',(level()<0&&!reviews?'巩固词卡':'开始背词')+icon('right',19),'btn cta')}
-            ${button('short',icon('timer',16)+(s.runs.short?'续刷 10 分钟':'10 分钟速刷'),'shortcut')}
+            ${r?button('resume',resumeLabel+icon('right',19),'btn cta'):button('start',(level()<0&&!reviews?'巩固词卡':'开始背词')+icon('right',19),'btn cta')}
+            ${slot==='short'?'':button('short',icon('timer',16)+(s.runs.short?'续刷 10 分钟':'10 分钟速刷'),'shortcut')}
             ${r?button('start','按今日计划','textbtn'):''}
             ${overdue||s.spread?button('spread',s.spread?'分摊中（缓 '+heldBack(s,day()).size+'）':'分摊积压','textbtn'):''}
             ${delayed?button('repeated','回测 '+delayed,'textbtn'):''}
           </div>
           ${r?`<div class="lastPlace" title="${esc(hint)}">上次进度：${esc(hint)}</div>`:''}
+          ${Object.keys(s.runs).filter(k=>k!==slot&&k!=='short').map(k=>
+            button('resume:'+k,'继续'+titles[k]+' · '+(s.runs[k].i+1)+' / '+s.runs[k].ids.length,'textbtn resume-slot')
+          ).join('')}
         </div>
       </section>
 
@@ -275,7 +266,7 @@ function home(){
           </div>
         </div>
         <div class="c-ring-body">
-          <div class="c-ring-wrap">
+          <div class="c-ring-wrap" role="progressbar" aria-label="今日打卡进度" aria-valuenow="${pct}">
             <svg class="c-ring-svg" viewBox="0 0 80 80" aria-hidden="true">
               <circle class="c-ring-track" cx="40" cy="40" r="34" fill="none" stroke-width="7"/>
               <circle class="c-ring-bar" cx="40" cy="40" r="34" fill="none" stroke-width="7" stroke-linecap="round"
@@ -436,6 +427,7 @@ function library(){
     ${localMaterials.length?localMaterials.map((m,i)=>m.book?quick('material:'+i,'book',esc(m.name),'导入','peach'):`<a class="quickbtn" href="materials/${encodeURIComponent(m.name)}" download>${icon('note')}${esc(m.name)}<small>下载课件</small></a>`).join(''):'<p class="hint">将词书或课件放入 materials/ 后，重启服务或重新构建即可在这里看到。</p>'}
     </section>
     <section class="box"><h2>学习备份</h2><p class="hint">v3 · 学习计划、词书、续学位置、作答历史、错题、收藏、回测和作文草稿。备份不含 API Key。</p>
+    <p class="hint">离线文件和网站的进度不会自动互通。切换前请导出备份，再到新页面恢复。</p>
     <div class="actions">${button('export','导出备份')}${button('restore','恢复备份','btn light')}${undoAvailable()?button('undo','撤销最近一次导入','textbtn'):''}</div>
     <input id="restore" type="file" accept=".json" hidden><h3>安装到设备</h3><p class="hint">在 HTTPS 或本机服务打开，用浏览器菜单「添加到主屏幕」。首次加载完成后可离线复习。</p>
     ${installPrompt?button('install','安装 Ain IELTS'):''}</section></div>`
@@ -614,6 +606,7 @@ function savePractice(){
   persist()
 }
 function training(next){
+  hideHover(true)
   if(view==='home')trail()
   dispose?.();dispose=null;stopSound();stopTimer();session=game=null
   view=next
@@ -926,6 +919,7 @@ function extractIpaAndNote(w){
 }
 
 function card(){
+  hideHover(true)
   if(!session)return
   stopSound()
   hideHover(true)
@@ -1094,6 +1088,8 @@ document.addEventListener('click',async e=>{
   if((session||game)&&!['home','synonyms','map','library','games','export','raw','close'].includes(act)&&!fresh())return
   if(['home','synonyms','map','library','errors','games',...modes].includes(act))return go(act)
   const w=session?.arr[session.i]
+  // Space after a pointer click should flip the card. Keep Tab navigation native.
+  if(session&&e.detail>0&&['sound','slow','sentence'].includes(act))btn.blur()
   switch(act){
     case 'scene-syn':return go('synonyms',{scene:n})
     case 'srs-help':return showSrsGuide(true)
@@ -1315,11 +1311,10 @@ function positionHover(anchor){
   const w=hoverEl.offsetWidth||290, h=hoverEl.offsetHeight||120
   const mobileBottomNav=window.innerWidth<=840?74:12
   const maxTop=Math.max(12,window.innerHeight-h-mobileBottomNav)
-  let left=rect.left+rect.width/2-w/2
-  left=Math.max(12,Math.min(window.innerWidth-w-12,left))
+  const left=rect.left+rect.width/2-w/2
   let topPos=rect.top-h-10
   if(topPos<12)topPos=Math.min(maxTop,rect.bottom+10)
-  hoverEl.style.left=Math.round(left)+'px'
+  hoverEl.style.setProperty('--hover-left',Math.round(left)+'px')
   hoverEl.style.top=Math.round(Math.max(12,Math.min(maxTop,topPos)))+'px'
 }
 function showHoverFor(target){
@@ -1360,8 +1355,9 @@ function showHoverFor(target){
   }
   hoverEl.hidden=false
   positionHover(target)
-  requestAnimationFrame(()=>hoverEl.classList.add('show'))
+  requestAnimationFrame(()=>{if(hoverAnchor===target&&target.isConnected)hoverEl.classList.add('show')})
 }
+window.addEventListener('resize',()=>hideHover(true))
 document.addEventListener('pointerover',e=>{
   if(e.pointerType==='touch')return
   if(hoverEl&&hoverEl.contains(e.target)){clearTimeout(hoverTimer);return}

@@ -78,3 +78,70 @@ test('synonym drills build valid 4-option reading replacement and writing upgrad
     }
   }
 })
+
+test('all 22 scenes offer one reversible sense per group with three distinct same-POS distractors', () => {
+  const pos = new Map(SYNONYM_CLUSTERS.flatMap(c => c.items.map(item => [item.w, item.pos])))
+  for (const term of ['weekly', 'monthly', 'daily']) pos.set(term, 'adv.')
+  for (const term of ['compete', 'stabilise']) pos.set(term, 'v.')
+  const all = new Set(), meanings = new Set()
+  for (const scene of ZHENJING_SCENES) {
+    const writing = buildSynonymDrills('upgrade', words, scene.id)
+    const reading = buildSynonymDrills('reading', words, scene.id)
+    assert.ok(writing.length > 0)
+    assert.ok(reading.length > writing.length)
+    for (const q of [...writing, ...reading]) {
+      assert.equal(q.scene.id, scene.id, q.id)
+      assert.equal(q.options.length, 4, q.id)
+      assert.equal(new Set(q.options.map(x => x.trim().toLowerCase())).size, 4, q.id)
+      assert.ok(q.options.includes(q.answer), q.id)
+      const before = [q.clusterTitle, q.prompt, q.context, q.hint].join(' ').toLowerCase()
+      assert.doesNotMatch(before, /common basic expression|undefined|null/)
+      for (const option of q.options) {
+        assert.ok(option.trim() && !before.includes(option.toLowerCase()), q.id + ' leaks ' + option)
+      }
+      if (q.id.startsWith('dk-')) {
+        assert.equal(q.wordObj.example, q.context)
+        assert.deepEqual(q.options.filter(x => q.wordObj.syn.includes(x)), [q.answer], q.id)
+      }
+    }
+    for (const q of writing) {
+      const id = q.id.slice(3)
+      assert.ok(!all.has(id))
+      all.add(id)
+      const source = SYNONYM_CLUSTERS.find(c => c.id === id)
+      const target = source.items.find(i => i.w === q.answer)
+      assert.equal(source.scene, scene.id)
+      assert.equal(q.context.split('___').length, 2)
+      const reverse = reading.find(other => other.id === 'rd-' + id)
+      assert.equal(reverse.context, q.context.replace('___', q.answer))
+      assert.ok(q.prompt.includes(reverse.answer))
+      assert.ok(q.explanation.includes(reverse.context))
+      assert.equal(q.wordObj, reverse.wordObj)
+      assert.equal(q.wordObj, words.find(w => w.word === q.answer && w.pos === target.pos) || null)
+      assert.ok(!meanings.has(reverse.answer), id)
+      meanings.add(reverse.answer)
+      for (const option of q.options) {
+        assert.equal(pos.get(option), target.pos, id + ' ' + option)
+        if (option !== q.answer) {
+          assert.ok(!q.wordObj?.syn.includes(option), id)
+          assert.ok(!words.find(w => w.word === option)?.syn.includes(q.answer), id)
+        }
+      }
+    }
+  }
+  assert.equal(all.size, SYNONYM_CLUSTERS.length)
+})
+
+test('thematic neighbours, mismatched senses and imported homographs do not stand in for the answer', () => {
+  const reading = buildSynonymDrills('reading')
+  assert.match(reading.find(q => q.id === 'rd-c04-1').answer, /path around/)
+  assert.match(reading.find(q => q.id === 'rd-c01-4').answer, /short supply/)
+  const target = (name, deck) => buildSynonymDrills('upgrade', deck).find(q => q.answer === name).wordObj
+  assert.equal(target('dispute', words), null)
+  assert.equal(target('jeopardise', words), null)
+  const card = target('orbit', words)
+  assert.equal(card.word, 'orbit')
+  const changed = words.map(w => w === card ? {...w, zh: '自定义释义'} : w)
+  assert.equal(target('orbit', changed), null)
+  assert.equal(target('orbit', words), card)
+})

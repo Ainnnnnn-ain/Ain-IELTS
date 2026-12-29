@@ -41,7 +41,7 @@ with sync_playwright() as pw:
     p.click('.sp-save [type=submit]')
     tap('reflow')
     p.reload()
-    expect(p.locator('.numbers b').first).to_have_text('2')
+    expect(p.locator('.c-queue-pills b').first).to_have_text('2')
     assert p.evaluate("""()=>{let s=JSON.parse(localStorage.getItem('ain.study.1'))
     return s.spread.days===3&&s.plan.dailyCap===29&&s.plan.targets.reading===8&&s.plan.minutes===15}""")
     tap('profile')

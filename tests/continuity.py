@@ -4,6 +4,7 @@ import json
 import tempfile
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
+from ui import accept_guide
 
 parser=argparse.ArgumentParser()
 parser.add_argument('url',nargs='?',default='http://127.0.0.1:4173/')
@@ -25,12 +26,12 @@ def page_for(browser,width,when,url=None,context=None):
     p.on('console',lambda m:errors.append(m.text[:180]) if m.type=='error' else None)
     p.clock.set_fixed_time(when)
     p.goto(url or args.url,wait_until='networkidle')
-    expect(p.locator('.hero')).to_be_visible()
+    expect(p.locator('.c-hero')).to_be_visible()
     return p
 
 
 def take(p,name):
-    overflow=p.evaluate("""() => [document.documentElement,...document.querySelectorAll('dialog[open],.heroBody,.box,.sp-card')]
+    overflow=p.evaluate("""() => [document.documentElement,...document.querySelectorAll('dialog[open],.c-hero,.box,.c-plan-strip')]
         .filter(x=>x.clientWidth&&x.scrollWidth>x.clientWidth+1).map(e=>[e.className,e.scrollWidth,e.clientWidth])""")
     assert not overflow,(name,overflow)
     if args.shots:
@@ -41,7 +42,9 @@ def take(p,name):
 
 
 def tap(p,command):
-    p.locator('[data-do="'+command+'"]').first.tap()
+    p.locator('[data-do="'+command+'"]:visible').first.tap()
+    if command=='start':
+        accept_guide(p, touch=True)
 
 
 def data(p):
@@ -76,7 +79,9 @@ def confirm(p):
 
 def local_book(p):
     tap(p,'library')
-    assert '不会自动互通' in p.locator('main').inner_text()
+    expect(p.locator('main')).to_contain_text('换设备前建议导出备份')
+    expect(p.locator('main')).to_contain_text('离线文件和网站的进度不会自动互通')
+    expect(p.locator('main')).to_contain_text('材料不上传、不随备份导出')
     p.set_input_files('#personal',dict(name='本地材料.txt',mimeType='text/plain',buffer='本人本地练习材料'.encode()))
     expect(p.locator('#localFile pre')).to_have_text('本人本地练习材料')
     incoming=dict(name='training.csv',mimeType='text/csv',buffer='word,zh\ntideland,潮滩\nsustain,维持'.encode())
@@ -116,7 +121,7 @@ def journey(browser):
     assert a['runs']['main']['i']==5 and a['errors']=={'scarce':1}
     original=p.locator('.flash h1').inner_text()
     p.go_back()
-    expect(p.locator('.hero')).to_be_visible()
+    expect(p.locator('.c-hero')).to_be_visible()
     take(p,'friday')
     p.reload(wait_until='networkidle');tap(p,'resume')
     expect(p.locator('.flash h1')).to_have_text(original)
@@ -125,15 +130,15 @@ def journey(browser):
     p.set_viewport_size({'width':390,'height':844})
     p.clock.set_fixed_time(monday)
     p.reload(wait_until='networkidle')
-    expect(p.locator('.streak strong')).to_have_text('0')
-    expect(p.locator('.numbers b')).to_have_text(['5','12','1'])
+    expect(p.locator('.c-streak-pill')).to_contain_text('连续 0 天')
+    expect(p.locator('.c-queue-pills b')).to_have_text(['5','12','1'])
     take(p,'monday')
     tap(p,'spread')
     expect(p.locator('#spreadRows tbody td:last-child')).to_have_text(['2 词','2 词','1 词'])
     take(p,'spread')
     tap(p,'apply-spread')
     assert data(p)['cards']==a['cards']
-    expect(p.locator('.numbers b')).to_have_text(['2','12','1'])
+    expect(p.locator('.c-queue-pills b')).to_have_text(['2','12','1'])
     tap(p,'short')
     expect(p.locator('.flash h1')).to_have_text('scarce')
     p.clock.set_fixed_time('2026-12-28T08:01:10+08:00')
@@ -180,11 +185,14 @@ def journey(browser):
     upload(q,f);confirm(q)
     q.reload(wait_until='load')
     assert data(q)==b
+    expect(q.locator('[data-do="resume"]')).to_contain_text('续刷 10 分钟')
+    expect(q.locator('[data-do="short"]')).to_have_count(0)
+    expect(q.locator('[data-do="resume:main"]')).to_be_visible()
     tap(q,'resume')
     expect(q.locator('#short-clock')).to_have_text('8:50')
     assert q.locator('.flash h1').inner_text()==b['runs']['short']['ids'][2]
     q.clock.set_fixed_time('2026-12-28T08:09:10+08:00')
-    expect(q.locator('.hero')).to_be_visible()
+    expect(q.locator('.c-hero')).to_be_visible()
     assert data(q)['runs']['short']['ms']==0
     tap(q,'resume:main')
     expect(q.locator('.flash h1')).to_have_text(original)
@@ -206,7 +214,7 @@ def concurrency(browser):
         item.keyboard.press('3')
     p.evaluate('window.release()')
     p.wait_for_function("JSON.parse(localStorage.getItem('ain.study.1')).history.length===1")
-    expect(q.locator('.hero')).to_be_visible()
+    expect(q.locator('.c-hero')).to_be_visible()
     assert data(q)['errors']=={'sustain':1}
     tap(q,'plan');q.fill('[name=examDate]','2027-03-10')
     grade(p,1)
@@ -298,7 +306,7 @@ def resource_and_long_text(browser):
     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
     p.reload(wait_until='networkidle');tap(p,'resume')
     expect(p.locator('.flash h2')).to_have_text(note)
-    tap(p,'games');tap(p,'play:spell')
+    tap(p,'home');tap(p,'play:spell')
     p.fill('#spelling input','half')
     p.reload(wait_until='networkidle');tap(p,'resume')
     expect(p.locator('#spelling input')).to_have_value('half')

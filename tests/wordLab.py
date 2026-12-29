@@ -5,6 +5,7 @@ from pathlib import Path
 import json
 import sys
 from playwright.sync_api import sync_playwright, expect
+from ui import accept_guide
 
 root=Path(__file__).resolve().parents[1]
 base=sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:4173/'
@@ -61,14 +62,17 @@ def send(route):
 
 
 def tap(action):
-    page.locator('[data-do="'+action+'"]').first.click()
+    page.locator('[data-do="'+action+'"]:visible').first.click()
 
 
 def ac(action):
-    page.locator('[data-ac="'+action+'"]').first.click()
+    page.locator('[data-ac="'+action+'"]:visible').first.click()
 
 
 def select(kind):
+    tap('errors')
+    # Clear hover on the old queue before interacting with the new view.
+    page.mouse.move(1, 1)
     tap('daily-errors')
     page.locator('[data-lab="'+kind+'"]').click()
     expect(page.locator('.ac-passage .ac-question')).to_be_visible()
@@ -117,6 +121,7 @@ with sync_playwright() as pw:
         expect(page.locator('.ac-lab aside h2')).to_have_text('示例词组')
         tap('home')
         tap('start')
+        accept_guide(page)
         page.keyboard.press('Space')
         page.keyboard.press('3')
         expect(page.locator('.flash h1')).not_to_have_text('sustain')
@@ -173,6 +178,7 @@ with sync_playwright() as pw:
         assert 'river used to' not in page.evaluate("JSON.stringify([localStorage,sessionStorage])")
         tap('home')
         page.set_viewport_size({'width':390,'height':860})
+        tap('errors')
         tap('daily-errors')
         snap('word-entry')
         page.locator('[data-lab=speaking]').click()

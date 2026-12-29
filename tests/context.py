@@ -2,10 +2,11 @@
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright,expect
+from ui import accept_guide
 root=Path(__file__).resolve().parents[1]
 base=sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:4397/'
 def tap(act):
-    p.locator('[data-do="'+act+'"]').first.click()
+    p.locator('[data-do="'+act+'"]:visible').first.click()
 def find(word):
     tap('library')
     p.fill('#searchWord',word)
@@ -32,11 +33,13 @@ with sync_playwright() as pw:
             p.evaluate("navigator.serviceWorker.ready.then(()=>true)")
             context.set_offline(True)
             p.reload()
-        for term,alias in [('apartment','flat'),('cancel','scrap')]:
+        for i,(term,alias) in enumerate([('apartment','flat'),('cancel','scrap')]):
             tap('library')
             p.fill('#searchWord',term)
             p.locator('#matches b').get_by_text(term,exact=True).first.click()
-            p.locator('.synlink').filter(has_text=alias).click()
+            if i == 0:
+                accept_guide(p)
+            p.locator(f'.syn-pill[data-preview-word="{alias}"]').click()
             expect(p.locator('.related')).to_contain_text('这组用法')
             expect(p.locator('.related [data-do^="jump:"]')).to_have_count(0)
             p.locator('.related [data-do^="saveword:"]').click()

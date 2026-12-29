@@ -3,6 +3,7 @@ import sys
 from collections import Counter
 
 from playwright.sync_api import sync_playwright
+from ui import accept_guide
 
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:4397/"
@@ -68,7 +69,19 @@ AUDIT = r"""() => {
     if (el.clientWidth && el.scrollWidth>el.clientWidth+1)
       overflow.push(name(el)+' '+el.scrollWidth+'px > '+el.clientWidth+'px')
   }
+  // A horizontal scene list has more items than fit on one screen. Bring
+  // each tile into view and verify that it fits the list and the viewport.
+  const tracks = new Map()
   for (const el of root.querySelectorAll('*')) {
+    if (el.matches('.c-shelf-track > .c-scene-tile')) {
+      const track = el.parentElement
+      if (!tracks.has(track)) tracks.set(track, track.scrollLeft)
+      const box = track.getBoundingClientRect()
+      track.scrollBy({left:el.getBoundingClientRect().left-box.left,behavior:'instant'})
+      const tile = el.getBoundingClientRect()
+      if (tile.left<box.left-1 || tile.right>box.right+1)
+        overflow.push(name(el)+' outside scroll area')
+    }
     if (el.closest('script,style,svg,option,template,[hidden],[inert],[aria-hidden="true"],:disabled,[aria-disabled="true"]')
         || el.closest('label')?.control?.disabled) continue
     let sample = '', placeholder = false
@@ -110,6 +123,7 @@ AUDIT = r"""() => {
       ratio:ratio.toFixed(3), fg:hex(fg), bg:hex(bg)
     })
   }
+  for (const [track, left] of tracks) track.scrollTo({left,behavior:'instant'})
   return {count, minimum, failures, overflow:[...new Set(overflow)]}
 }"""
 
@@ -120,10 +134,10 @@ def visit(browser, theme, issues):
     page.set_default_timeout(6000)
     page.on("pageerror", lambda e: issues.setdefault(f"{theme} JS {e}", ""))
     page.goto(BASE, wait_until="domcontentloaded")
-    page.locator(".hero").wait_for()
+    page.locator(".c-hero").wait_for()
 
     def click(action, key="do"):
-        page.locator(f'[data-{key}="{action}"]').first.click()
+        page.locator(f'[data-{key}="{action}"]:visible').first.click()
 
     if theme == "dark":
         click("theme")
@@ -156,7 +170,7 @@ def visit(browser, theme, issues):
         page.locator("dialog[open]").wait_for(state="hidden")
 
     inspect("home")
-    inspect("start-hover", '[data-do=start]')
+    inspect("start-hover", '.c-cta-row [data-do=start]')
     for action in ("plan", "goal", "weekly", "api"):
         popup(action)
     for action in ("profile", "map", "classic", "library"):
@@ -167,6 +181,8 @@ def visit(browser, theme, issues):
     inspect("lookup")
     click("home")
     click("short")
+    inspect("first-use")
+    accept_guide(page)
     inspect("study")
     click("flip")
     inspect("definition")
@@ -196,7 +212,8 @@ def visit(browser, theme, issues):
     inspect("repeated")
     page.keyboard.press("Escape")
     popup("weekly")
-    for action in ("games", "play:pair", "speaking"):
+    click("home")
+    for action in ("play:pair", "games", "speaking"):
         click(action)
         inspect(action)
     click("p2", "ac")
